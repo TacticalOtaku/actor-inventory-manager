@@ -1,7 +1,7 @@
 <div class="aim-equipment">
   {{#if tradeLock}}<div class="aim-trade-lock" role="status"><i class="fa-light fa-lock"></i>{{localize "AIM.trade.panel.lock"}}</div>{{/if}}
-  <div class="aim-toolbar">
-    <label class="aim-search"><i class="fa-light fa-magnifying-glass"></i><input type="search" name="inventorySearch" value="{{inv.query}}" placeholder="{{localize "AIM.window.inv.search"}}" autocomplete="off" spellcheck="false" aria-label="{{localize "AIM.window.inv.search"}}"></label>
+  <div class="aim-toolbar" data-key="toolbar">
+    <label class="aim-search"><i class="fa-light fa-magnifying-glass"></i><input type="search" aria-keyshortcuts="/" name="inventorySearch" value="{{inv.query}}" placeholder="{{localize "AIM.window.inv.search"}}" autocomplete="off" spellcheck="false" aria-label="{{localize "AIM.window.inv.search"}}"></label>
     <select class="aim-sort" name="inventorySort" aria-label="{{localize "AIM.window.inv.sort"}}">
       {{#each inv.sorts}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
     </select>
@@ -16,6 +16,7 @@
       </div>
     </div>
   </div>
+  {{> "modules/actor-inventory-manager/templates/window/list-results.hbs" inv}}
 
   <div class="aim-purse">
     <div class="aim-coins" role="group" aria-label="{{localize "AIM.window.inv.coins"}}">
@@ -46,7 +47,7 @@
         <button type="button" class="aim-sec-toggle" data-action="toggleSection" data-section-id="container" aria-expanded="{{#if inv.containersCollapsed}}false{{else}}true{{/if}}" aria-controls="{{@root.windowId}}-inv-sec-container">
           <i class="fa-light fa-chevron-down aim-chev" aria-hidden="true"></i><h3>{{localize "AIM.window.inv.sections.container"}}</h3><span class="aim-sec-n">{{inv.containers.length}}</span>
         </button>
-        <button type="button" class="aim-linkbtn" data-action="foldAllTrays" data-fold="{{inv.foldAll}}">{{inv.foldAllLabel}}</button>
+        {{#unless inv.narrowed}}<button type="button" class="aim-linkbtn" data-action="foldAllTrays" data-fold="{{inv.foldAll}}">{{inv.foldAllLabel}}</button>{{/unless}}
       </div>
       <div class="aim-sec-body" id="{{@root.windowId}}-inv-sec-container"><div class="aim-sec-inner"><div class="aim-items" data-view="list">
         {{#each inv.containers}}{{> "modules/actor-inventory-manager/templates/window/tray.hbs"}}{{/each}}

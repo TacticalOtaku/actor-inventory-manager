@@ -60,7 +60,7 @@ class OfferDraft {
   sync(session, side) {
     if (session?.id !== this.sessionId) {
       clearTimeout(this.timer);
-      Object.assign(this, { sessionId: session?.id ?? null, dirty: false, sending: false, error: null });
+      Object.assign(this, { sessionId: session?.id ?? null, revision: null, dirty: false, sending: false, error: null });
     }
     if (session && !this.dirty && !this.sending && this.revision !== session.revision) {
       const stored = session.offers[side];
@@ -82,6 +82,7 @@ class OfferDraft {
   }
 
   async send(retry = true) {
+    if (this.sending) return;
     const session = sessionFor(this.app.actor.id);
     if (!session || session.id !== this.sessionId || session.status !== "open") return;
     this.dirty = false;
@@ -92,15 +93,21 @@ class OfferDraft {
     try {
       await requestTrade(this.app.actor, "offer", { sessionId: session.id, revision: session.revision, offer: this.offer });
     } catch (error) {
-      if (retry && String(error?.message).endsWith(".stale") && sessionFor(this.app.actor.id)?.id === this.sessionId) {
+      if (this.sessionId !== session.id) return;
+      if (retry && !this.dirty && String(error?.message).endsWith(".stale") && sessionFor(this.app.actor.id)?.id === session.id) {
         this.sending = false;
         return this.send(false);
       }
       this.error = errorText(error);
-    } finally {
-      this.sending = false;
     }
+    if (this.sessionId !== session.id) return;
+    this.sending = false;
     this.revision = null;
+    if (this.dirty) {
+      clearTimeout(this.timer);
+      this.error = null;
+      return this.send();
+    }
     this.app.renderTrade();
   }
 
@@ -311,9 +318,11 @@ export function tradeRoles(session, actor, user) {
 function buildTradeContext(actor, state) {
   const button = tradeButtonState(actor, state);
   if (!button) return { button: null };
+  const session = shownSession(actor, state.dismissed);
+  // Listing every actor and owner is only necessary when choosing a partner.
+  if (!state.open && !session) return { button, open: false };
   const isGM = game.user.isGM;
   const gmOnline = Boolean(activeGM());
-  const session = shownSession(actor, state.dismissed);
   const base = { button, open: state.open, gmOnline, isGM, error: state.draft.error ?? state.error };
 
   if (!session) {
@@ -362,7 +371,7 @@ function buildTradeContext(actor, state) {
   const { acts: editable, offers: canOffer } = tradeRoles(session, actor, game.user);
   const draft = editable ? state.draft.offer : session.offers[side];
   const status = tradeStatus(session, side, { sending: editable && state.draft.pending });
-  const { allowed, reasons } = offerability(actor);
+  const eligible = canOffer ? offerability(actor) : null;
   const mine = draft.items.map((e) => {
     const item = actor.items.get(e.id);
     const stored = session.offers[side].items.find((s) => s.id === e.id);
@@ -397,7 +406,7 @@ function buildTradeContext(actor, state) {
     recovery, askRestore: Boolean(recovery && state.askRestore),
     gmNote: isGM && session.status === "open",
     // Inventory rows: what may go into the offer and how many are left.
-    offer: canOffer ? { allowed, reasons, remaining: Object.fromEntries(draft.items.map((e) => [e.id, e.quantity])) } : null
+    offer: canOffer ? { ...eligible, remaining: Object.fromEntries(draft.items.map((e) => [e.id, e.quantity])) } : null
   };
 }
 

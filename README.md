@@ -60,11 +60,13 @@ AIM leaves the system or third-party sheet in place. When players open a support
 - **Player sheet redirect:** With `Open AIM instead of actor sheet` enabled (on by default), clicking a supported actor, double-clicking its token, or opening a `@UUID` link opens AIM directly for players. GM opens, `LIMITED` actors, groups, and GM NPCs bypass the redirect, and `"Open character sheet"` inside AIM's menu still opens the original sheet.
 - **Width-based layouts:** The window switches layout from its own width: Compact (`< 420 px`, rail only), Narrow (`420–759 px`, top rail strip), Standard (`760–1319 px`, rail and content), and Wide (`≥ 1320 px`, adding the item inspector), with a collapse-to-column button in the header.
 - **Keyboard navigation:** Press `I` to toggle the window for the controlled token or assigned character. `ArrowLeft`, `ArrowRight`, `Home`, and `End` move across tabs, keeping focus intact across drawer and compact layout changes.
+- **Search** with `/` in Equipment, Spells or Features. Press `Escape` in the search field to clear the text. **Clear search and filters** also removes filters on that tab and restores folded sections. Selecting several action costs shows matches for any of them.
+- **Roll checks and saves** directly from the header. Click the modifier for a check or the shield below it for a saving throw. Shift-clicking the modifier also rolls a save. A filled shield marks proficiency.
 
 ### Side rail and inline vitals
 
 - **Level orb and XP card:** An animated liquid orb glows as XP fills and triggers level-up when clicked at cap, paired with quick XP steps (`+50`, `+100`, `+250`, `+1000`, `Add`, `Set`).
-- **Inline edits:** Change HP (`−7` damage, `+5` healing, `20` set, `t8` temporary HP), coins, and feature uses directly in place with syntax hints, `Enter`/`Escape` handling, and draft preservation during background redraws.
+- **Inline edits:** Change HP (`−7` damage, `+5` healing, `20` set, `t8` temporary HP), coins, and feature uses directly in place with syntax hints, `Enter`/`Escape` handling, and draft preservation during background redraws. The HP preview shows the expected HP and temporary HP before you commit.
 - **Combat and survival:** Armor class hover breakdown (armor, Dexterity, shield, bonuses, cover), hit dice, spell slot tracks, initiative, speed, temporary effects, inspiration, exhaustion, concentration, short/long rests, and reorderable dnd5e favorites.
 - **NPC and vehicle rails:** NPCs display challenge rating and legendary action/resistance pools; vehicles show damage and mishap thresholds, speeds, cargo load, and crew, passenger, and draft-animal rosters.
 - **Block visibility:** Every rail block except HP can be hidden or shown per user in the settings drawer.

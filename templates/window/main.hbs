@@ -1,5 +1,7 @@
 <div class="aim-main" data-flip>
+  {{#unless searchTab}}
   <header class="aim-head">
+    <i class="fa-thin fa-dice-d20 aim-head-die" aria-hidden="true"></i>
     <div class="aim-head-bar">
       <div class="aim-title">
         {{#if identity.hasLevel}}
@@ -24,7 +26,7 @@
         </div>
       </div>
       <div class="aim-tools">
-        {{#unless canEdit}}<span class="aim-readonly"><i class="fa-light fa-lock"></i>{{localize "AIM.window.readOnly"}}</span>{{/unless}}
+        {{#unless canEdit}}<span class="aim-readonly" data-tooltip="{{localize "AIM.window.readOnly"}}"><i class="fa-light fa-lock"></i>{{localize "AIM.window.readOnly"}}</span>{{/unless}}
         <div class="aim-menu-wrap">
           <button type="button" class="aim-ibtn" data-action="toggleMenu" aria-haspopup="menu" aria-expanded="{{menuOpen}}" aria-label="{{localize "AIM.window.more"}}" data-tooltip="{{localize "AIM.window.more"}}"><i class="fa-light fa-ellipsis"></i></button>
           <div class="aim-menu" role="menu" {{#unless menuOpen}}hidden{{/unless}}>
@@ -55,13 +57,15 @@
     {{/if}}
     <div class="aim-abilities">
       {{#each abilities}}
-      <button type="button" class="aim-ability" data-action="rollAbility" data-ability="{{key}}" aria-label="{{label}}" data-tooltip="{{@root.abilityHint}}" {{#unless @root.canEdit}}disabled{{/unless}}>
-        <span class="aim-ability-save {{#if proficient}}is-prof{{/if}}" aria-hidden="true"></span>
-        <span class="aim-ability-k">{{abbr}}</span>
-        <span class="aim-ability-m">{{modText}}</span>
-        <span class="aim-ability-v">{{value}}</span>
-        <span class="aim-ability-s">{{localize "AIM.window.abilitySave"}} {{saveText}}</span>
-      </button>
+      <div class="aim-ability {{#if proficient}}is-prof{{/if}}" data-key="ability-{{key}}">
+        <button type="button" class="aim-ability-check" data-action="rollAbility" data-ability="{{key}}" aria-label="{{label}} {{value}} ({{modText}})" data-tooltip="{{@root.abilityHint}}" {{#unless @root.canEdit}}disabled{{/unless}}>
+          <span class="aim-ability-k">{{abbr}} <span class="aim-ability-v">{{value}}</span></span>
+          <span class="aim-ability-m">{{modText}}</span>
+        </button>
+        <button type="button" class="aim-ability-s" data-action="rollSave" data-key="{{key}}" aria-label="{{localize "AIM.window.saveRoll" ability=label}} {{saveText}}" data-tooltip="{{localize "AIM.window.saveRoll" ability=label}}" {{#unless @root.canEdit}}disabled{{/unless}}>
+          <i class="fa-{{#if proficient}}solid{{else}}light{{/if}} fa-shield" aria-hidden="true"></i>{{localize "AIM.window.abilitySave"}} {{saveText}}
+        </button>
+      </div>
       {{/each}}
     </div>
   </header>
@@ -71,16 +75,19 @@
     {{/each}}
     <span class="aim-tab-ink" aria-hidden="true"></span>
   </div>
+  {{/unless}}
   <div class="aim-panels" data-drop-label="{{localize "AIM.window.drop.release"}}">
     {{#each tabs}}
-    <section class="aim-panel" data-panel="{{id}}" role="tabpanel" id="{{@root.windowId}}-panel-{{id}}" aria-labelledby="{{@root.windowId}}-tab-{{id}}" {{#unless active}}hidden{{/unless}}>
+    <section class="aim-panel" data-panel="{{id}}" {{#if @root.searchTab}}data-search-panel{{/if}} role="tabpanel" id="{{@root.windowId}}-panel-{{id}}" aria-labelledby="{{@root.windowId}}-tab-{{id}}" {{#unless active}}hidden{{/unless}}>
+      {{#unless hidden}}
       {{#if (eq id "equipment")}}{{> "modules/actor-inventory-manager/templates/window/equipment.hbs" @root}}
       {{else if (eq id "features")}}{{> "modules/actor-inventory-manager/templates/window/features.hbs" @root}}
       {{else if (eq id "overview")}}{{#if @root.overview}}{{> "modules/actor-inventory-manager/templates/window/overview.hbs" @root}}{{/if}}
       {{else if (eq id "biography")}}{{> "modules/actor-inventory-manager/templates/window/biography.hbs" @root}}
       {{else if (eq id "effects")}}{{> "modules/actor-inventory-manager/templates/window/effects.hbs" @root}}
       {{else if (eq id "spells")}}{{#if @root.spells}}{{> "modules/actor-inventory-manager/templates/window/spells.hbs" @root}}{{/if}}
-      {{else}}<p class="aim-empty">{{@root.pendingText}}</p>{{/if}}
+      {{/if}}
+      {{/unless}}
     </section>
     {{/each}}
   </div>

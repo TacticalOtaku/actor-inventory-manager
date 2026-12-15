@@ -4,7 +4,7 @@
 
 import { MODULE_ID } from "../constants.js";
 import { isItemAttuned, itemRequiresAttunement } from "../core/attunement.js";
-import { LIST_FILTERS, SORTS, VIEWS, VIEW_ICONS, goldParts, groupInventory, listPrefsFor, loadBand, showsCharges, trayFolded, trayPeek } from "../core/inventory.js";
+import { LIST_FILTERS, SORTS, VIEWS, VIEW_ICONS, goldParts, groupInventory, loadBand, showsCharges, trayFolded, trayPeek } from "../core/inventory.js";
 import { computeActorEncumbrance, getSystemWeightUnit } from "../core/weight-calculator.js";
 import { concealsDetails, getDnd5eConfig, hasPreparationToggle, readCoins, readContainerCapacity, readInventory, readSpellbook, resolveItemUses, unitAbbreviation } from "../integrations/dnd5e.js";
 import { castable, ready } from "../core/spellbook.js";
@@ -17,9 +17,10 @@ import { t, unwrapSecrets } from "./html.js";
 import { playBurst } from "./bursts.js";
 import { menuLayout } from "../core/menu.js";
 import { isTradeLocked } from "../trade/service.js";
+import { isNewItem, offerButton } from "./trade.js";
 
 const PARTIALS = `modules/${MODULE_ID}/templates/window`;
-export const EQUIPMENT_TEMPLATES = ["equipment", "doll", "tray", "item-row", "item-detail"].map((name) => `${PARTIALS}/${name}.hbs`);
+export const EQUIPMENT_TEMPLATES = ["equipment", "list-results", "doll", "tray", "item-row", "item-detail"].map((name) => `${PARTIALS}/${name}.hbs`);
 
 /** More charges than this show as a number instead of pips. */
 const MAX_PIPS = 10;
@@ -29,11 +30,11 @@ const typeLabel = (type) => t(CONFIG.Item.typeLabels?.[type] ?? type);
 /**
  * Everything the equipment tab draws.
  * @param {Actor} actor
- * @param {{prefs: object, query: string, collapsed: Set<string>, selected: string|null, detail: object|null,
- *   coinEditing: string|null, coinDraft: string, canEdit: boolean, folds: Record<string, boolean>}} state
+ * @param {{prefs: object, narrowed: boolean, query: string, collapsed: Set<string>, selected: string|null, detail: object|null,
+ *   coinEditing: string|null, coinDraft: string, canEdit: boolean, trade: object, folds: Record<string, boolean>}} state
  */
 export async function buildEquipmentContext(actor, state) {
-  const prefs = listPrefsFor(state.prefs, "equipment");
+  const { prefs, narrowed } = state;
   const entries = readInventory(actor);
   const coins = readCoins(actor);
   const abbr = Object.fromEntries(coins.map((coin) => [coin.key, coin.abbr]));
@@ -42,11 +43,14 @@ export async function buildEquipmentContext(actor, state) {
   const { sections, containers, count } = groupInventory(entries, { query: state.query, filters: prefs.filters, sort: prefs.sort, locale: game.i18n.lang });
 
   const row = (entry) => {
+    const item = actor.items.get(entry.id);
     const charges = entry.charges && showsCharges({ ...entry.charges, quantity: entry.quantity }) ? entry.charges : null;
     const price = goldParts(entry.price * entry.quantity);
     const selected = entry.id === state.selected;
     return {
       ...entry,
+      isNew: isNewItem(item),
+      offer: state.trade?.offer && offerButton(state.trade, item),
       favorite: Boolean(state.favIds?.has(entry.id)),
       selected,
       detail: selected ? state.detail : null,
@@ -67,12 +71,13 @@ export async function buildEquipmentContext(actor, state) {
     };
   };
   const wc = isWeightyContainersActive();
-  const narrowed = Boolean(state.query.trim() || prefs.filters.length);
   const total = entries.filter((e) => e.type === "container").length;
-  const loads = new Map();
-  for (const entry of entries) if (entry.type === "container") loads.set(entry.id, await containerLoad(actor, actor.items.get(entry.id), wc, unitLabel));
   let anyOpen = false;
-  const tray = ({ entry, contents, trays }) => {
+  const tray = async ({ entry, contents, trays }) => {
+    const [load, nested] = await Promise.all([
+      containerLoad(actor, actor.items.get(entry.id), wc, unitLabel),
+      Promise.all(trays.map(tray))
+    ]);
     const folded = trayFolded(entry.uuid, state.folds, total, narrowed);
     if (!folded) anyOpen = true;
     const peek = trayPeek(contents, trays);
@@ -80,24 +85,24 @@ export async function buildEquipmentContext(actor, state) {
       entry: row(entry),
       folded,
       toggleLabel: t(folded ? "AIM.window.inv.trayUnfold" : "AIM.window.inv.trayFold", { name: entry.name }),
-      ...loads.get(entry.id),
+      ...load,
       peek: peek.tiles,
       more: peek.more,
       contents: contents.map(row),
-      trays: trays.map(tray)
+      trays: nested
     };
   };
-  const trayList = containers.map(tray);
+  const trayList = await Promise.all(containers.map(tray));
 
   return {
     prefs,
     query: state.query,
-    count,
-    emptyText: t(state.query || prefs.filters.length ? "AIM.window.inv.notFound" : "AIM.window.inv.empty"),
+    count, narrowed,
+    emptyText: t("AIM.window.inv.empty"),
     views: VIEWS.map((id) => ({ id, icon: VIEW_ICONS[id], label: t(`AIM.window.inv.views.${id}`), active: id === prefs.view })),
     sorts: SORTS.map((id) => ({ id, label: t(`AIM.window.inv.sorts.${id}`), selected: id === prefs.sort })),
     filters: LIST_FILTERS.map((id) => ({ id, label: t(`AIM.window.inv.filters.${id}`), on: prefs.filters.includes(id) })),
-    sections: sections.map((section) => ({
+    sections: sections.filter((section) => !narrowed || section.entries.length).map((section) => ({
       id: section.id,
       label: t(`AIM.window.inv.sections.${section.id}`),
       addLabel: t("AIM.window.inv.add", { type: typeLabel(section.id) }),

@@ -14,6 +14,7 @@ import { DEFAULT_ACCENT, DENSITIES, MOTION_LEVELS, THEMES } from "../core/actor-
 const WEB_FONTS_URL = `modules/${MODULE_ID}/styles/theme/fonts.css`;
 
 const refreshInventories = () => Hooks.callAll(REFRESH_HOOK);
+const refreshLists = () => Hooks.callAll(REFRESH_HOOK, ["main"]);
 
 /** Add the web-font stylesheet once, without blocking the page. */
 function loadWebFonts() {
@@ -88,7 +89,7 @@ export function registerModuleSettings() {
       config: false,
       type: Object,
       default: {},
-      onChange: refreshInventories
+      onChange: refreshLists
     });
     // Trays the user folded (true) or unfolded (false), by container UUID.
     game.settings.register(MODULE_ID, "trayFolds", {
@@ -96,14 +97,14 @@ export function registerModuleSettings() {
       config: false,
       type: Object,
       default: {},
-      onChange: refreshInventories
+      onChange: refreshLists
     });
     game.settings.register(MODULE_ID, "dollHidden", {
       scope: "user",
       config: false,
       type: Boolean,
       default: false,
-      onChange: refreshInventories
+      onChange: refreshLists
     });
     game.settings.register(MODULE_ID, "motionLevel", {
       scope: "client",

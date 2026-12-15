@@ -1,0 +1,6 @@
+{{#if narrowed}}
+<div class="aim-results" data-key="results">
+  <span role="status">{{#if count}}{{localize "AIM.window.inv.results" count=count}}{{else}}{{localize "AIM.window.inv.notFound"}}{{/if}}</span>
+  <button type="button" class="aim-linkbtn" data-action="resetList"><i class="fa-light fa-xmark" aria-hidden="true"></i>{{localize "AIM.window.inv.reset"}}</button>
+</div>
+{{/if}}

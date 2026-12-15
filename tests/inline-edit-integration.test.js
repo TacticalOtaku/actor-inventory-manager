@@ -147,6 +147,27 @@ for (const [text, write] of [
     assert.deepEqual(f.writes, [["render", ["rail"]], ["render", ["rail"]], write]);
     f.app._onClose({});
   });
+it("previews damage to temporary HP even when the main bar does not move", () => {
+  const f = fixture();
+  f.actor.system.attributes.hp.temp = 9;
+  game.i18n.format = (_key, { value, max, temp }) => [value, max, temp].join("/");
+  const preview = f.nodes["[data-hp-preview]"] = { classList: { toggle() {} }, style: {} };
+  const output = f.nodes["[data-hp-result]"] = {};
+  const input = f.start("hp");
+  input.value = "-7";
+  input.fire("input");
+  assert.equal(output.textContent, "8/20/2");
+  assert.equal(preview.hidden, true);
+  input.value = "-11";
+  input.fire("input");
+  assert.equal(output.textContent, "6/20/0");
+  assert.equal(preview.hidden, false);
+  input.value = "-";
+  input.fire("input");
+  assert.equal(output.textContent, "");
+  f.app._onClose({});
+});
+
 it("coins read the latest balance after close redraw and preserve the denomination", async () => {
   const f = fixture(),
     input = f.start("coin", { dataset: { coin: "gp" } });

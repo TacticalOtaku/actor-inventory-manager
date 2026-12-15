@@ -25,7 +25,7 @@ export class TradeController {
     this._tradeFocus = key ? { attr: field.dataset.offerQty ? "data-offer-qty" : "data-trade-coin", key } : null;
   }
 
-  afterRender(options) {
+  afterRender() {
     const el = this.app.element;
     // A redrawn panel is already where it ends; it starts again from where it was, so opening and closing slide.
     const panel = el.querySelector(".aim-trade");
@@ -66,11 +66,9 @@ export class TradeController {
     this._offeredPrev = offered;
 
     // The chosen partner stays selected across redraws until the trade starts.
-    if (options.parts.includes("trade")) {
-      el.querySelector("[data-trade-partner]")?.addEventListener("change", (event) => {
-        this.app.trade.partner = event.target.value;
-      });
-    }
+    el.querySelector("[data-trade-partner]")?.addEventListener("change", (event) => {
+      this.app.trade.partner = event.target.value;
+    });
 
     if (this._tradeFocus) {
       const field = el.querySelector(`[${this._tradeFocus.attr}="${CSS.escape(this._tradeFocus.key)}"]`);

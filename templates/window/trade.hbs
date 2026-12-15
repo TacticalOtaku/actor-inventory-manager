@@ -1,6 +1,6 @@
 {{#*inline "aimCoins"}}<div class="aim-offer-coins">{{#each coins}}<label><span>{{label}}</span>{{#if ../editable}}<input type="number" min="0" {{#if max includeZero=true}}max="{{max}}"{{/if}} step="1" value="{{value}}" data-trade-coin="{{key}}" aria-label="{{label}}">{{else}}<b>{{value}}</b>{{/if}}</label>{{/each}}</div>{{/inline}}
 <div class="aim-trade" role="dialog" aria-label="{{localize "AIM.trade.panel.title"}}">
-{{#if trade.button}}
+{{#if trade.view}}
   <div class="aim-drawer-head">
     <h3>{{#if trade.heading}}{{trade.heading}}{{else}}{{localize "AIM.trade.panel.title"}}{{/if}}{{#if trade.partner}} <small>· {{trade.partner}}</small>{{/if}}</h3>
     <button type="button" class="aim-ibtn" data-action="toggleTrade" aria-label="{{localize "AIM.window.close"}}"><i class="fa-light fa-xmark"></i></button>

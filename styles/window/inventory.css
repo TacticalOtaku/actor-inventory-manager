@@ -9,7 +9,7 @@
 .aim-toolbar-tools { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); margin-left: auto; max-width: 100%; }
 @container aim-main (inline-size < 520px) {
   .aim-toolbar-tools { width: 100%; }
-  .aim-toolbar-tools .aim-filters { flex: 1 0 100%; }
+  .aim-toolbar-tools .aim-filters { margin-inline-end: auto; }
   .aim-toolbar-tools .aim-trade-btn { margin-inline-end: auto; }
 }
 .aim-search {
@@ -22,7 +22,13 @@
 .aim-search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
 .aim-search:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
 .aim-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--text); font: var(--t-body) var(--font-ui); box-shadow: none; }
-.aim-search input:focus { outline: none; }
+.aim-window .aim-search input:focus { outline: none; }
+.aim-results {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s1);
+  margin: 0 0 var(--s3); padding: 4px 6px 4px 12px; border-inline-start: 2px solid var(--accent);
+  background: linear-gradient(90deg, var(--accent-soft), transparent); color: var(--text); font-size: var(--t-md);
+}
+.aim-results .aim-linkbtn { display: inline-flex; gap: 5px; align-items: center; }
 .aim-sort {
   height: var(--ctrl-h); width: auto; padding: 0 var(--s2);
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-1); color: var(--text); font: var(--t-md) var(--font-ui);

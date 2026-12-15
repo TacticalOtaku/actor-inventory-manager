@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.4.0
+
+### Added
+- Roll a saving throw directly from each ability card. Filled shields mark proficiency.
+- Preview both HP pools while typing damage or healing. Portrait, title and spell accents reflect health, inspiration and concentration.
+- Press `/` to search a list, use `Escape` to clear the text, or reset the current tab’s search and filters together.
+
+### Changed
+- The standard window now keeps inventory and trade side by side at the default width. Narrow layouts put filtered items above the paperdoll.
+- Updated both themes and the Russian and English interface text.
+
+### Fixed
+- Searching preserves the caret and reveals matches inside folded sections. Multiple action costs now match any selected cost.
+- Ending concentration targets the chosen effect. The XP orb respects the configured level cap.
+- New trades discard the previous offer even when both trades have the same revision. Edits made while waiting for a receipt are sent together after it arrives.
+
+### Performance
+- Search redraws one list. Rail, inspector and trade updates skip unrelated window content.
+- Inventory groups contents by container in one pass and queries capacity only for visible containers.
+
 ## 2.3.3
 
 ### Changed

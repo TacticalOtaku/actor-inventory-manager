@@ -5,7 +5,7 @@
 import { FLAGS, MODULE_ID } from "../../constants.js";
 import { countAttunedItems, getActorAttunementMax, isItemAttuned } from "../../core/attunement.js";
 import { getActorEquippedMap } from "../../core/equipment-rules.js";
-import { LIST_FILTERS, applyCoinEntry, chargeChange, listPrefsFor, parseCoinEntry } from "../../core/inventory.js";
+import { LIST_FILTERS, applyCoinEntry, chargeChange, listPrefsFor, parseCoinEntry, withListPref } from "../../core/inventory.js";
 import { FEATURE_FILTERS } from "../../core/features.js";
 import { SPELL_FILTERS } from "../../core/spellbook.js";
 import { isTwoHandedWeapon } from "../../core/item-classifier.js";
@@ -99,15 +99,15 @@ async function promptLoadoutDialog({ title, initialName, initialIcon }) {
 export class EquipmentController {
   constructor(app) {
     this.app = app;
-    this.query = "";
+    this.queries = { equipment: "", spells: "", features: "" };
     this.collapsed = new Set();
+    this.resultFolds = new Map();
     this.selected = null;
     this.selectedKey = null;
     this._flight = null;
     this._equipmentPrev = null;
     this._openDetail = false;
-    this._searching = null;
-    this._searchTimer = null;
+    this._searchTimers = new Map();
     this._landed = null;
   }
 
@@ -127,11 +127,20 @@ export class EquipmentController {
     };
   }
 
-  buildContext(detail, favIds) {
+  /** A search reveals all matches without changing the sections folded in the full list. */
+  listState(tab) {
+    const prefs = listPrefsFor(getSetting("listPrefs"), tab, TAB_FILTERS[tab]);
+    const query = this.queries[tab];
+    const narrowed = Boolean(query.trim() || prefs.filters.length);
+    const key = JSON.stringify([query, prefs.filters]);
+    if (this.resultFolds.get(tab)?.key !== key) this.resultFolds.set(tab, { key, collapsed: new Set() });
+    return { prefs, query, narrowed, collapsed: narrowed ? this.resultFolds.get(tab).collapsed : this.collapsed };
+  }
+
+  buildContext(detail, favIds, trade) {
     return buildEquipmentContext(this.app.actor, {
-      prefs: getSetting("listPrefs"),
-      query: this.query,
-      collapsed: this.collapsed,
+      ...this.listState("equipment"),
+      trade,
       selected: this.selected,
       detail,
       coinEditing: this.app.coinEditing,
@@ -155,7 +164,7 @@ export class EquipmentController {
   }
 
   capturePreRender() {
-    this._equipmentPrev = this.app.element ? equipmentSnapshot(this.app.element) : null;
+    this._equipmentPrev = this.app.element && this.app.motionOn ? equipmentSnapshot(this.app.element) : null;
   }
 
   afterRender() {
@@ -163,12 +172,6 @@ export class EquipmentController {
     this.fly();
     playEquipmentChanges(el, this._equipmentPrev, el.dataset.motion);
     this.bindLoadoutToolbar();
-    const coin = el.querySelector("[data-coin-input], [data-uses-input]");
-    const search = this._searching && el.querySelector(`[name="${this._searching}"]`);
-    if (search && !coin) {
-      search.focus();
-      search.setSelectionRange(search.value.length, search.value.length);
-    }
     if (this._openDetail) {
       this._openDetail = false;
       const detail = el.querySelector(`.aim-rowwrap[data-key="${this.selectedKey}"] [data-detail]`);
@@ -192,8 +195,8 @@ export class EquipmentController {
     const currentIndex = buttons.findIndex((b) => b.getAttribute("aria-pressed") === "true");
     const activeIndex = currentIndex >= 0 ? currentIndex : 0;
     buttons.forEach((b, i) => { b.tabIndex = i === activeIndex ? 0 : -1; });
-    if (bar.dataset.rovingBound) return;
-    bar.dataset.rovingBound = "1";
+    if (this._loadoutBar === bar) return;
+    this._loadoutBar = bar;
     bar.addEventListener("focusin", ({ target }) => {
       const items = [...bar.querySelectorAll("button")];
       if (items.includes(target)) items.forEach((b) => { b.tabIndex = b === target ? 0 : -1; });
@@ -230,25 +233,58 @@ export class EquipmentController {
     }
   }
 
-  clearSearchIfAway(target) {
-    if (target.name !== this._searching) this._searching = null;
+  handleSearchInput(input) {
+    const tab = input.closest("[data-panel]").dataset.panel;
+    this.queries[tab] = input.value;
+    clearTimeout(this._searchTimers.get(tab));
+    this._searchTimers.set(tab, setTimeout(() => {
+      this._searchTimers.delete(tab);
+      this.app.render({ parts: ["main"], searchTab: tab });
+    }, 120));
   }
 
-  handleSearchInput(input, searchField) {
-    this.app[searchField] = input.value;
-    this._searching = input.name;
-    clearTimeout(this._searchTimer);
-    this._searchTimer = setTimeout(() => this.app.render({ parts: ["main"] }), 120);
-  }
-
-  handleFocusOut(event) {
-    if (event.target.name === this._searching && (event.relatedTarget || event.target.isConnected)) {
-      this._searching = null;
+  async resetList(target) {
+    const panel = target.closest("[data-panel]");
+    const tab = panel.dataset.panel;
+    clearTimeout(this._searchTimers.get(tab));
+    this._searchTimers.delete(tab);
+    this.queries[tab] = "";
+    const input = panel.querySelector(".aim-search input");
+    input.value = "";
+    input.focus({ preventScroll: true });
+    if (listPrefsFor(getSetting("listPrefs"), tab, TAB_FILTERS[tab]).filters.length) {
+      return this.savePrefs({ filters: [] }, tab);
     }
+    await this.app.render({ parts: ["main"], searchTab: tab });
+  }
+
+  async savePrefs(patch, tab = "equipment") {
+    const next = withListPref(getSetting("listPrefs") ?? {}, tab, patch, TAB_FILTERS[tab]);
+    await game.settings.set(MODULE_ID, "listPrefs", next);
   }
 
   handleKeydown(event) {
     const target = event.target;
+    if (event.isComposing || event.keyCode === 229) return false;
+    if (event.key === "Escape" && target.matches?.(".aim-search input") && target.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      target.value = "";
+      this.handleSearchInput(target);
+      return true;
+    }
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !target.closest?.("input, textarea, select, [contenteditable], .aim-menu, .aim-trade, .aim-drawer")
+      && this.app.element.dataset.layout !== "compact") {
+      const field = this.app.element.querySelector(".aim-panel:not([hidden]) .aim-search input");
+      if (field) {
+        event.preventDefault();
+        event.stopPropagation();
+        field.focus();
+        field.select();
+        return true;
+      }
+    }
     if (event.key === "Delete" && !event.repeat && this.app.canEdit && target.matches?.(".aim-slot, .aim-socket, .aim-slotless-item")) {
       const control = (target.closest(".aim-slot-wrap") ?? target).querySelector(".aim-slot-x[data-action]");
       if (control) {
@@ -278,7 +314,7 @@ export class EquipmentController {
       return true;
     }
     if (input.name === "inventorySort") {
-      this.app.savePrefs({ sort: input.value }).then(() => this.app.render({ parts: ["main"] }));
+      this.savePrefs({ sort: input.value });
       return true;
     }
     return false;
@@ -313,9 +349,10 @@ export class EquipmentController {
   foldSection(head) {
     const section = head.closest(".aim-section");
     const id = head.dataset.sectionId;
-    const folded = !this.collapsed.has(id);
-    if (folded) this.collapsed.add(id);
-    else this.collapsed.delete(id);
+    const { collapsed } = this.listState(head.closest("[data-panel]").dataset.panel);
+    const folded = !collapsed.has(id);
+    if (folded) collapsed.add(id);
+    else collapsed.delete(id);
     section.classList.toggle("is-collapsed", folded);
     head.setAttribute("aria-expanded", String(!folded));
     if (!folded && this.app.motionOn) cascade(section, CASCADE);
@@ -342,15 +379,14 @@ export class EquipmentController {
     };
     if (this.app.motionOn) glide(panel, "[data-row]", apply);
     else apply();
-    await this.app.savePrefs({ view }, tab);
+    await this.savePrefs({ view }, tab);
   }
 
-  async listFilter(target) {
+  listFilter(target) {
     const tab = target.dataset.tab ?? "equipment";
     const { filters } = listPrefsFor(getSetting("listPrefs"), tab, TAB_FILTERS[tab]);
     const id = target.dataset.filter;
-    await this.app.savePrefs({ filters: filters.includes(id) ? filters.filter((f) => f !== id) : [...filters, id] }, tab);
-    this.app.render({ parts: ["main"] });
+    return this.savePrefs({ filters: filters.includes(id) ? filters.filter((f) => f !== id) : [...filters, id] }, tab);
   }
 
   addItem(target) {
@@ -460,7 +496,6 @@ export class EquipmentController {
     const folds = { ...getSetting("trayFolds") };
     for (const item of this.app.actor.items) if (item.type === "container") folds[item.uuid] = folded;
     await game.settings.set(MODULE_ID, "trayFolds", folds);
-    this.app.render({ parts: ["main"] });
   }
 
   containerRules(target) {
@@ -630,12 +665,14 @@ export class EquipmentController {
   }
 
   dispose() {
-    clearTimeout(this._searchTimer);
+    for (const timer of this._searchTimers.values()) clearTimeout(timer);
+    this._searchTimers.clear();
   }
 }
 
 export const EQUIPMENT_ACTIONS = {
   listView(_event, target) { return this._equipment.listView(target); },
+  resetList(_event, target) { return this._equipment.resetList(target); },
   listFilter(_event, target) { return this._equipment.listFilter(target); },
   selectRow(_event, target) { const row = target.closest("[data-row]"); if (row) return this._equipment.selectRow(row); },
   toggleSection(_event, target) { return this._equipment.foldSection(target); },

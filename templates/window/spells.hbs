@@ -14,8 +14,8 @@
 </section>
 {{/inline}}
 <div class="aim-spellbook">
-  <div class="aim-toolbar">
-    <label class="aim-search"><i class="fa-light fa-magnifying-glass"></i><input type="search" name="spellSearch" value="{{spells.query}}" placeholder="{{localize "AIM.window.spells.search"}}" autocomplete="off" spellcheck="false" aria-label="{{localize "AIM.window.spells.search"}}"></label>
+  <div class="aim-toolbar" data-key="toolbar">
+    <label class="aim-search"><i class="fa-light fa-magnifying-glass"></i><input type="search" aria-keyshortcuts="/" name="spellSearch" value="{{spells.query}}" placeholder="{{localize "AIM.window.spells.search"}}" autocomplete="off" spellcheck="false" aria-label="{{localize "AIM.window.spells.search"}}"></label>
     <div class="aim-seg" role="group" aria-label="{{localize "AIM.window.inv.view"}}">
       {{#each spells.views}}<button type="button" data-action="listView" data-tab="spells" data-view="{{id}}" aria-pressed="{{active}}" aria-label="{{label}}" data-tooltip="{{label}}"><i class="fa-light {{icon}}"></i></button>{{/each}}
     </div>
@@ -23,6 +23,7 @@
   <div class="aim-filters aim-spell-filters">
     {{#each spells.filters}}<button type="button" class="aim-chip {{#if on}}is-on{{/if}}" data-action="listFilter" data-tab="spells" data-filter="{{id}}" aria-pressed="{{on}}">{{label}}</button>{{/each}}
   </div>
+  {{> "modules/actor-inventory-manager/templates/window/list-results.hbs" spells}}
 
   {{#if spells.tracks.length}}
   <div class="aim-slot-tracks">
@@ -51,7 +52,7 @@
   </section>
   {{/if}}
 
-  <div class="aim-divider">{{localize "AIM.window.spells.book"}}</div>
+  {{#if spells.count}}<div class="aim-divider">{{localize "AIM.window.spells.book"}}</div>{{/if}}
   {{#each spells.circles}}{{> spellSection}}{{/each}}
   {{#each spells.extras}}{{> spellSection}}{{/each}}
 </div>

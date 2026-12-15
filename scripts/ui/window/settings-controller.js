@@ -18,7 +18,6 @@ import {
   resolveTheme
 } from "../../core/actor-window.js";
 import { vitalState } from "../../core/vitals.js";
-import { readRail } from "../../integrations/dnd5e.js";
 import { closeItemMenu } from "../equipment.js";
 import { t } from "../html.js";
 import { glide } from "../motion.js";
@@ -107,8 +106,8 @@ export class SettingsController {
     const tradePart = el.querySelector('[data-application-part="trade"]');
     if (tradePart) tradePart.inert = el.classList.contains("is-settings") || !this.app.trade.open;
     el.dataset.actorType = this.app.actor.type;
-    const { hp } = readRail(this.app.actor);
-    el.dataset.vital = vitalState(hp.value, hp.max);
+    const hp = this.app.actor.system?.attributes?.hp;
+    el.dataset.vital = vitalState(hp?.value ?? 0, hp?.max ?? 0);
   }
 
   /** Every block glides to its new place when the width crosses a layout boundary. */

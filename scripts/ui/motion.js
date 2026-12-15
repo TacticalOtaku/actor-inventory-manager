@@ -58,14 +58,18 @@ export function glideFrom(container, selector, before) {
 
 /** Entries come in one after another, 18 ms apart; a cascade stops at 24 (#9). */
 export function cascade(container, selector) {
-  const items = [...container.querySelectorAll(selector)].filter((el) => el.offsetParent).slice(0, 24);
+  const items = [];
+  for (const el of container.querySelectorAll(selector)) {
+    if (el.offsetParent) items.push(el);
+    if (items.length === 24) break;
+  }
   items.forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
     { duration: 260, delay: i * 18, easing: SETTLE, fill: "backwards" }));
 }
 
 /** Cards and buttons that light up under the cursor; presses on them and on the buttons send a ripple. */
 const SPOT = '.aim-ability, .aim-rest-btn, .aim-stat, [data-panel="overview"] .aim-card';
-const PRESS = `${SPOT}, .aim-btn, .aim-ibtn`;
+const PRESS = `.aim-ability button, ${SPOT}, .aim-btn, .aim-ibtn`;
 
 /**
  * The cursor light and the press ripple, delegated once on the window: «Все» and «Сдержанно», none with motion off.

@@ -439,7 +439,3 @@ export function planEquipSync(actor, item, chosenSlotId, mode, slotMap = getActo
   }
   return { updates: [...takeOff.map(other => ({ _id: other.id, ...takeOffChanges() })), putOn], warning };
 }
-
-
-// Preserve the original planner export for existing callers.
-export const planEquip = planEquipSync;

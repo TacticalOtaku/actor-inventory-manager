@@ -53,13 +53,14 @@ export function groupInventory(entries, { query = "", filters = [], sort = "name
   const byName = (a, b) => a.name.localeCompare(b.name, locale);
   const compare = (a, b) => (COMPARE[sort]?.(a, b) || 0) || byName(a, b);
   const visible = (list) => list.filter(shown).sort(compare);
-  const ids = new Set(entries.map((e) => e.id));
-  const inside = (id) => entries.filter((e) => e.container === id);
+  const byContainer = new Map(entries.filter((e) => e.type === "container").map((e) => [e.id, []]));
+  const top = [];
+  for (const entry of entries) (byContainer.get(entry.container) ?? top).push(entry);
   const narrowed = Boolean(q || filters.length);
   let count = 0;
 
   const tray = (bag) => {
-    const children = inside(bag.id);
+    const children = byContainer.get(bag.id);
     const contents = visible(children.filter((e) => e.type !== "container"));
     const trays = children.filter((e) => e.type === "container").sort(compare).map(tray).filter(Boolean);
     const self = shown(bag);
@@ -68,7 +69,6 @@ export function groupInventory(entries, { query = "", filters = [], sort = "name
     return { entry: bag, contents, trays };
   };
 
-  const top = entries.filter((e) => !e.container || !ids.has(e.container));
   const containers = top.filter((e) => e.type === "container").sort(compare).map(tray).filter(Boolean);
   const sections = INVENTORY_SECTIONS.map((id) => {
     const list = visible(top.filter((e) => e.type === id || (e.type !== "container" && id === "loot" && !INVENTORY_SECTIONS.includes(e.type))));

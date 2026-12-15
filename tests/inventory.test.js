@@ -96,6 +96,16 @@ describe("inventory grouping", () => {
     assert.deepEqual(attuned.sections.flatMap((s) => s.entries.map((e) => e.id)), ["Кольцо"]);
   });
 
+  it("keeps items in the root when the referenced bag is missing or is no longer a container", () => {
+    const grouped = groupInventory([
+      entry("map", "loot", { container: "lost" }),
+      entry("pouch", "loot"),
+      entry("key", "loot", { container: "pouch" })
+    ]);
+    assert.equal(grouped.count, 3);
+    assert.deepEqual(grouped.sections.flatMap((s) => s.entries.map((e) => e.id)), ["key", "map", "pouch"]);
+  });
+
   it("counts every visible entry", () => {
     assert.equal(groupInventory(items).count, 9);
     assert.equal(groupInventory(items, { query: "самоц" }).count, 1);

@@ -1,4 +1,4 @@
-<aside class="aim-rail" data-flip>
+<aside class="aim-rail" data-flip {{#if rail.inspiration}}data-inspired{{/if}} {{#if rail.concentration.length}}data-concentrating{{/if}}>
   <div class="aim-rail-portrait" data-flip>
     <img class="aim-avatar" src="{{actor.img}}" alt="">
     <div class="aim-rail-id">
@@ -11,6 +11,10 @@
   <div class="aim-vitals" data-flip>
     <div class="aim-hpcard {{#if rail.hp.temp}}has-shield{{/if}}" data-hpcard>
       <div class="aim-hp-top">
+        <div class="aim-medallion" aria-hidden="true">
+          <img src="{{actor.img}}" alt="">
+          {{#if rail.inspiration}}<i class="fa-solid fa-sparkles"></i>{{/if}}
+        </div>
         <span class="aim-hp-label">{{rail.hpLabel}}</span>
         {{#if hpEditing}}
         <input class="aim-hp-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" value="{{hpDraft}}" data-hp-input aria-describedby="{{windowId}}-hp-forms" aria-label="{{localize "AIM.window.hp.edit"}}">
@@ -26,15 +30,16 @@
         <i class="aim-hp-tempband" data-hp-tempband></i>
         <i class="aim-hp-preview" data-hp-preview hidden></i>
       </div>
+      {{#if hpEditing}}<output class="aim-hp-result" data-hp-result></output>{{/if}}
       <div class="aim-hp-foot">
         {{#if hpEditing}}<span class="aim-hint" id="{{windowId}}-hp-forms" data-hp-hint>{{localize "AIM.window.hp.forms"}}</span>
         {{else}}<span class="aim-hp-info">{{rail.hpInfo}}</span>{{/if}}
-        {{#if isGM}}
+        {{#unless hpEditing}}{{#if isGM}}
         <span class="aim-hp-steps">
-          {{#each hpSteps}}<button type="button" data-action="stepHp" data-step="{{step}}">{{label}}</button>{{/each}}
+          {{#each hpSteps}}<button type="button" data-action="stepHp" data-step="{{step}}" aria-label="{{hint}}" data-tooltip="{{hint}}">{{label}}</button>{{/each}}
           <button type="button" class="is-temp" data-action="tempHp" aria-label="{{localize "AIM.window.hp.temp"}}" data-tooltip="{{localize "AIM.window.hp.temp"}}"><i class="fa-light fa-shield"></i></button>
         </span>
-        {{/if}}
+        {{/if}}{{/unless}}
       </div>
     </div>
 
@@ -46,7 +51,7 @@
     {{/if}}
 
     {{#if blocks.spellSlots}}
-    <button type="button" class="aim-vrow is-link" data-block="spellSlots" data-action="switchTab" data-tab="spells" data-flip aria-label="{{localize "AIM.window.rail.slotsLink"}}">
+    <button type="button" class="aim-vrow {{#if linkSpells}}is-link{{/if}}" data-block="spellSlots" data-flip {{#if linkSpells}}data-action="switchTab" data-tab="spells" aria-label="{{localize "AIM.window.rail.slotsLink"}}"{{else}}disabled{{/if}}>
       <span class="aim-vlabel">{{localize "AIM.window.rail.slots"}} <b>{{rail.slotTotals.value}}</b>/{{rail.slotTotals.max}}</span>
       <span class="aim-runes">{{#each rail.slots}}<span class="aim-rune-group" data-tooltip="{{label}}">{{#each pips}}<i class="aim-rune {{#unless filled}}is-spent{{/unless}}" data-rune></i>{{/each}}</span>{{/each}}</span>
     </button>
@@ -91,9 +96,9 @@
   {{#if rail.dying}}
   <div class="aim-death {{rail.deathState}}" data-flip>
     <span>{{localize "AIM.window.death.successes"}}</span>
-    <div class="aim-death-row">{{#each rail.deathMarks.success}}<button type="button" class="is-ok {{#if this}}is-on{{/if}}" data-action="markDeath" data-kind="success" data-index="{{@index}}" {{#unless ../canEdit}}disabled{{/unless}} aria-label="{{localize "AIM.window.death.success"}}"></button>{{/each}}</div>
+    <div class="aim-death-row">{{#each rail.deathMarks.success}}<button type="button" class="is-ok {{#if this}}is-on{{/if}}" data-action="markDeath" data-kind="success" data-index="{{@index}}" aria-pressed="{{this}}" {{#unless ../canEdit}}disabled{{/unless}} aria-label="{{localize "AIM.window.death.success"}}"></button>{{/each}}</div>
     <span>{{localize "AIM.window.death.failures"}}</span>
-    <div class="aim-death-row">{{#each rail.deathMarks.failure}}<button type="button" class="is-bad {{#if this}}is-on{{/if}}" data-action="markDeath" data-kind="failure" data-index="{{@index}}" {{#unless ../canEdit}}disabled{{/unless}} aria-label="{{localize "AIM.window.death.failure"}}"></button>{{/each}}</div>
+    <div class="aim-death-row">{{#each rail.deathMarks.failure}}<button type="button" class="is-bad {{#if this}}is-on{{/if}}" data-action="markDeath" data-kind="failure" data-index="{{@index}}" aria-pressed="{{this}}" {{#unless ../canEdit}}disabled{{/unless}} aria-label="{{localize "AIM.window.death.failure"}}"></button>{{/each}}</div>
     {{#if rail.deathText}}<div class="aim-death-state">{{rail.deathText}}</div>{{/if}}
     {{#if rail.deathOpen}}{{#if canEdit}}<button type="button" class="aim-btn aim-death-roll" data-action="rollDeathSave"><i class="fa-light fa-dice-d20"></i>{{localize "AIM.window.death.roll"}}</button>{{/if}}{{/if}}
   </div>
@@ -133,7 +138,7 @@
 
   {{#if blocks.effects}}
   <div class="aim-effects" data-block="effects" data-flip>
-    <div class="aim-rail-title"><span>{{localize "AIM.window.rail.effects"}}</span><button type="button" class="aim-ibtn aim-mini" data-action="switchTab" data-tab="effects" aria-label="{{localize "AIM.window.effects.all"}}" data-tooltip="{{localize "AIM.window.effects.all"}}"><i class="fa-light fa-plus"></i></button></div>
+    <div class="aim-rail-title"><span>{{localize "AIM.window.rail.effects"}}</span>{{#if linkEffects}}<button type="button" class="aim-ibtn aim-mini" data-action="switchTab" data-tab="effects" aria-label="{{localize "AIM.window.effects.all"}}" data-tooltip="{{localize "AIM.window.effects.all"}}"><i class="fa-light fa-arrow-up-right"></i></button>{{/if}}</div>
     {{#each effects.rail}}{{> "modules/actor-inventory-manager/templates/window/effect-row.hbs"}}
     {{else}}
     <p class="aim-hint">{{localize "AIM.window.effects.none"}}</p>
@@ -146,7 +151,7 @@
     {{#if rail.hasInspiration}}<button type="button" class="aim-chip {{#if rail.inspiration}}is-on{{/if}}" data-action="toggleInspiration" aria-pressed="{{rail.inspiration}}" {{#unless canEdit}}disabled{{/unless}}><i class="fa-light fa-sparkles aim-chip-ico"></i>{{localize "AIM.window.chips.inspiration"}}</button>{{/if}}
     <button type="button" class="aim-chip {{#if rail.exhaustion.value}}is-on{{/if}}" data-action="exhaustion" data-exhaustion {{#unless canEdit}}disabled{{/unless}} data-tooltip="{{localize "AIM.window.chips.exhaustionHint"}}">{{localize "AIM.window.chips.exhaustion"}} <span class="aim-pips">{{#each rail.exhaustionPips}}<i class="{{#if this}}is-on{{/if}}"></i>{{/each}}</span></button>
     {{#each rail.concentration}}
-    <span class="aim-chip is-conc"><button type="button" data-action="rollConcentration" {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="{{localize "AIM.window.chips.concentrationRoll"}}"><i class="fa-light fa-eye aim-blink aim-ambient"></i>{{this}}</button><button type="button" data-action="endConcentration" {{#unless ../canEdit}}disabled{{/unless}} aria-label="{{localize "AIM.window.chips.concentrationEnd"}}" data-tooltip="{{localize "AIM.window.chips.concentrationEnd"}}"><i class="fa-light fa-xmark"></i></button></span>
+    <span class="aim-chip is-conc" data-effect-uuid="{{uuid}}"><button type="button" data-action="rollConcentration" {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="{{localize "AIM.window.chips.concentrationRoll"}}"><i class="fa-light fa-eye aim-blink aim-ambient"></i><span>{{name}}</span></button><button type="button" data-action="endConcentration" {{#unless ../canEdit}}disabled{{/unless}} aria-label="{{localize "AIM.window.chips.concentrationEnd"}} · {{name}}" data-tooltip="{{localize "AIM.window.chips.concentrationEnd"}}"><i class="fa-light fa-xmark"></i></button></span>
     {{/each}}
   </div>
   {{/if}}

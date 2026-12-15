@@ -25,6 +25,7 @@ const tile = (item) => item && { id: item.id, name: item.name, img: item.img, ra
  * @param {{canEdit: boolean, selected: string|null, hidden: boolean}} state
  */
 export function buildDollContext(actor, { canEdit, selected, hidden }) {
+  if (hidden) return { hidden };
   const template = getActorPaperdollTemplate(actor);
   const map = getActorEquippedMap(actor);
   const attuned = actor.items.filter((item) => PHYSICAL_ITEM_TYPES.has(item.type) && isItemAttuned(item));

@@ -162,9 +162,11 @@ export function readIdentity(actor) {
     .map((cls) => ({ id: cls.id, name: cls.name, levels: num(cls.system?.levels, 0), subclass: link(cls.subclass) }))
     .sort((a, b) => b.levels - a.levels);
   const max = num(xp.max, 0);
+  const level = num(details.level, 0);
+  const capped = level >= (globalThis.CONFIG?.DND5E?.maxLevel ?? 20);
   return {
-    level: num(details.level, 0),
-    xp: { value: num(xp.value, 0), min: num(xp.min, 0), max, pct: num(xp.pct, 0), ready: max > 0 && num(xp.value, 0) >= max },
+    level,
+    xp: { value: num(xp.value, 0), min: num(xp.min, 0), max, pct: num(xp.pct, 0), ready: !capped && max > 0 && num(xp.value, 0) >= max },
     classes,
     species: link(details.race),
     background: link(details.background)
@@ -249,6 +251,10 @@ export function readRail(actor) {
     slots: extractSpellSlots(actor),
     casting,
     passivePerception: num(system.skills?.prc?.passive, 10),
-    concentration: [...(actor?.concentration?.items ?? [])].map((item) => item.name)
+    concentration: [...(actor?.concentration?.effects ?? [])].map((effect) => {
+      const item = effect.getFlag?.("dnd5e", "item");
+      const name = actor.items?.get(item?.id)?.name ?? item?.data?.name ?? effect.name;
+      return { uuid: effect.uuid, name };
+    })
   };
 }

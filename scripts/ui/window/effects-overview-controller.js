@@ -17,9 +17,9 @@ export class EffectsOverviewController {
     this._effectFocus = null;
   }
 
-  buildEffectsContext() {
+  buildEffectsContext({ tab, rail }) {
     return buildEffectsContext(this.app.actor, {
-      open: this.effectOpen,
+      open: this.effectOpen, tab, rail,
       canFavorite: hasFavorites(this.app.actor) && this.app.canEdit
     });
   }

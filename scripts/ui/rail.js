@@ -21,7 +21,8 @@ const share = (part, whole) => (whole > 0 ? Math.max(0, Math.min(1, part / whole
 export function buildRailContext(actor, { canEdit, hasSpells, hiddenBlocks }) {
   const rail = readRail(actor);
   const { value, max, temp } = rail.hp;
-  const down = value <= 0 && max > 0;
+  const state = vitalState(value, max);
+  const down = state === "down";
   const success = Math.min(3, rail.death.success);
   const failure = Math.min(3, rail.death.failure);
   const slotTotals = rail.slots.reduce((sum, slot) => ({ value: sum.value + slot.value, max: sum.max + slot.max }), { value: 0, max: 0 });
@@ -41,11 +42,11 @@ export function buildRailContext(actor, { canEdit, hasSpells, hiddenBlocks }) {
   return {
     rail: {
       ...rail,
-      down,
       // A wrecked vehicle has no death saves.
       dying: down && !isVehicle,
       hpLabel: down ? t(isVehicle ? "AIM.window.hp.destroyed" : "AIM.window.hp.down")
-        : vitalState(value, max) === "critical" ? t("AIM.window.hp.critical") : t("AIM.window.rail.hp"),
+        : state === "critical" ? t("AIM.window.hp.critical")
+          : state === "hurt" && !isVehicle ? t("AIM.window.hp.bloodied") : t("AIM.window.rail.hp"),
       hpStatus: t("AIM.window.hp.status", { value, max }),
       hpShare: share(value, max),
       tempFrom: share(Math.max(0, value - temp), max),
@@ -75,7 +76,9 @@ export function buildRailContext(actor, { canEdit, hasSpells, hiddenBlocks }) {
     },
     blocks,
     isGM: game.user.isGM,
-    hpSteps: [-5, -1, 1, 5].map((step) => ({ step, label: signed(step) }))
+    hpSteps: game.user.isGM && [-5, -1, 1, 5].map((step) => ({
+      step, label: signed(step), hint: t(step < 0 ? "AIM.window.hp.damage" : "AIM.window.hp.heal", { n: Math.abs(step) })
+    }))
   };
 }
 
@@ -91,8 +94,7 @@ function acBreakdown({ ac, acParts: p }) {
 }
 
 /** What the rail compares between renders to play its reactive effects. */
-export function railSnapshot(actor) {
-  const rail = readRail(actor);
+export function railSnapshot(rail) {
   return {
     hp: rail.hp.value,
     max: rail.hp.max,
@@ -102,7 +104,7 @@ export function railSnapshot(actor) {
     success: rail.death.success,
     failure: rail.death.failure,
     inspiration: rail.inspiration,
-    concentration: rail.concentration.join("|")
+    concentration: rail.concentration.map((effect) => effect.uuid).join("|")
   };
 }
 

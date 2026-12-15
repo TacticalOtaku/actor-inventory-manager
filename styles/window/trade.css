@@ -8,11 +8,11 @@
   transition: transform var(--d-slow) var(--ease-settle), visibility 0s linear var(--d-slow);
 }
 .aim-window.is-trading .aim-trade { transform: none; visibility: visible; transition: transform var(--d-slow) var(--ease-settle); }
-/* in the standard and wide layouts the content steps aside while 400px of main stay beside the panel; below that, and
+/* in the standard and wide layouts the content steps aside while 380px of main stay beside the panel; below that, and
    in narrow and compact, the panel covers it at full width. Each clamp flips on the sign of (100% - room): 100% is the
    window's own width. */
-.aim-window[data-layout="standard"] { --trade-room: 1044px; }
-.aim-window[data-layout="wide"] { --trade-room: 1364px; }
+.aim-window[data-layout="standard"] { --trade-room: 1024px; }
+.aim-window[data-layout="wide"] { --trade-room: 1344px; }
 .aim-window.is-trading:is([data-layout="standard"], [data-layout="wide"]) > .window-content { padding-right: clamp(0px, (100% - var(--trade-room)) * 1000, 344px); }
 .aim-window:is([data-layout="standard"], [data-layout="wide"]) .aim-trade { width: clamp(344px, (var(--trade-room) - 100%) * 1000, 100%); }
 .aim-window[data-layout="narrow"] .aim-trade, .aim-window[data-layout="compact"] .aim-trade { width: 100%; }
@@ -21,7 +21,10 @@
 .aim-trade-body p { margin: 0; color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
 .aim-trade-body select { width: 100%; height: 34px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-0); color: var(--text); font: 13px var(--font-ui); }
 .aim-trade-foot { display: flex; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); }
-.aim-trade-foot .aim-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.aim-trade-foot .aim-btn {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: auto; min-height: var(--ctrl-h); padding: 5px var(--s2); line-height: 1.25;
+}
 .aim-trade-foot.is-inline { padding: 0; border: 0; }
 .aim-btn.is-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .aim-btn:disabled { opacity: 0.45; cursor: not-allowed; }

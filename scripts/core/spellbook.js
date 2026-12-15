@@ -16,10 +16,7 @@ export const ready = (s) => s.level === 0 || s.prepared >= 1 || FREE_METHODS.inc
 const MATCH = {
   prepared: ready,
   ritual: (s) => s.ritual,
-  concentration: (s) => s.concentration,
-  action: (s) => s.activation === "action",
-  bonus: (s) => s.activation === "bonus",
-  reaction: (s) => s.activation === "reaction"
+  concentration: (s) => s.concentration
 };
 
 /**
@@ -40,7 +37,10 @@ export function castable(s) {
  */
 export function groupSpellbook(spells, { slotLevels = [], filters = [], query = "", locale } = {}) {
   const q = query.trim().toLocaleLowerCase(locale);
-  const shown = (s) => (!q || s.name.toLocaleLowerCase(locale).includes(q)) && filters.every((f) => MATCH[f]?.(s) ?? true);
+  const costs = filters.filter((f) => ["action", "bonus", "reaction"].includes(f));
+  const traits = filters.filter((f) => Object.hasOwn(MATCH, f));
+  const shown = (s) => (!q || s.name.toLocaleLowerCase(locale).includes(q))
+    && (!costs.length || costs.includes(s.activation)) && traits.every((f) => MATCH[f](s));
   const byName = (a, b) => a.name.localeCompare(b.name, locale);
   const visible = (list) => list.filter(shown).sort(byName);
   const book = spells.filter((s) => !FREE_METHODS.includes(s.method));

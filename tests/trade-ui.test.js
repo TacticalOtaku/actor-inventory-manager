@@ -50,6 +50,54 @@ describe("trade roles", () => {
 });
 
 describe("trade panel edits", () => {
+  it("waits for the first receipt before sending the latest edit with the new revision", async (t) => {
+    const sent = [];
+    let receive;
+    globalThis.Hooks = { on: (_, fn) => { receive = fn; }, off() {} };
+    globalThis.foundry = { utils: { randomID: () => String(sent.length + 1) } };
+    t.after(() => {
+      delete globalThis.Hooks;
+      delete globalThis.foundry;
+    });
+    const accept = (request) => {
+      session.offers[0] = request.offer;
+      session.revision++;
+      receive({ receipts: { p1: { id: request.id } } });
+    };
+    game.users = new Map([[gm.id, { ...gm, active: true }]]);
+    game.user = { ...giver, setFlag: async (_, key, value) => {
+      const request = JSON.parse(value);
+      sent.push(request);
+      if (sent.length > 1) accept(request);
+    } };
+    const panel = panelFor({ ...ana, hasPlayerOwner: true });
+    panel.offer(ana.items.get("rope"), 1);
+    const pending = panel.draft.send();
+    panel.step("rope", 1);
+    panel.step("rope", 1);
+    mock.timers.tick(1000);
+    assert.equal(sent.length, 1);
+    accept(sent[0]);
+    await pending;
+    assert.deepEqual(sent.map(r => [r.revision, r.offer.items[0].quantity]), [[1, 1], [2, 3]]);
+    assert.equal(panel.draft.pending, false);
+  });
+
+  it("loads the new offer when consecutive trades have the same revision", () => {
+    const panel = panelFor(ana);
+    panel.offer(ana.items.get("rope"), 3);
+    session = { ...session, id: "another", offers: [{ items: [], money: { gp: 2 } }, emptyOffer()] };
+    panel.session();
+    assert.equal(panel.draft.pending, false);
+    assert.deepEqual(panel.draft.offer, { items: [], money: { gp: 2 } });
+  });
+
+  it("does not enumerate world actors for a closed idle panel", () => {
+    game.settings.get = () => ({ sessions: [] });
+    const panel = panelFor({ ...ana, type: "character", hasPlayerOwner: true });
+    assert.deepEqual(panel.context(), { button: { invited: false }, open: false });
+  });
+
   it("adds to the offer for the player who offers, within the stack", () => {
     const panel = panelFor(ana);
     panel.offer(ana.items.get("rope"), 3);

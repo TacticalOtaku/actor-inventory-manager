@@ -37,6 +37,8 @@ describe("spellbook sections", () => {
     const names = (book) => [...book.circles.flatMap((c) => c.entries), ...book.innate, ...book.atwill].map((s) => s.name);
     assert.deepEqual(names(only(["ritual", "concentration"])), ["Обнаружение магии"]);
     assert.deepEqual(names(only(["reaction"])), ["Щит"]);
+    assert.deepEqual(names(only(["action", "reaction", "prepared"])), names(only(["prepared"])));
+    assert.deepEqual(names(only(["reaction", "bonus", "prepared"])), ["Щит"]);
     assert.deepEqual(names(only(["prepared"])), ["Мистический заряд", "Свет", "Волшебная стрела", "Щит", "Огненный шар", "Невидимость", "Маскировка"]);
     assert.deepEqual(names(only([], "шар")), ["Огненный шар"]);
     assert.equal(only([], "шар").count, 1);

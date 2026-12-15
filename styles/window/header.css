@@ -1,12 +1,35 @@
 /* AIM: Actor Window - header: level orb, name and links, tools, menu, experience card, abilities */
-.aim-head { position: relative; display: grid; gap: var(--s3); padding: var(--s4) var(--s4) var(--s3); }
-.aim-head:has(.aim-xp-card) { padding-bottom: var(--s3); }
-.aim-head-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); min-width: 0; }
+/* Inspiration warms the title. Concentration lights the faceted die at the far end. */
+.aim-head {
+  position: relative; display: grid; gap: var(--s3); padding: var(--s4) var(--s4) var(--s3);
+  --title-glow: var(--accent);
+  --die-glow: var(--accent);
+  background: radial-gradient(ellipse at 9% 0%, color-mix(in oklab, var(--title-glow) 12%, transparent), transparent 68%);
+}
+.aim-head::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--title-glow) 12%, transparent 53%, var(--die-glow) 88%, transparent);
+  opacity: 0.5;
+}
+.aim-head-die { position: absolute; top: 5px; right: 132px; font-size: 64px; color: var(--die-glow); opacity: 0.1; pointer-events: none; }
+.aim-rail[data-inspired] ~ .aim-main .aim-head { --title-glow: var(--warn); }
+.aim-rail[data-inspired] ~ .aim-main .aim-name { color: var(--warn); }
+.aim-rail[data-concentrating] ~ .aim-main .aim-head { --die-glow: var(--arcane); }
+.aim-rail[data-concentrating] ~ .aim-main .aim-head-die { opacity: 0.22; }
+.aim-rail[data-concentrating] ~ .aim-main .aim-tab[data-tab="spells"] .aim-tab-n {
+  color: var(--arcane); background: color-mix(in oklab, var(--arcane) 12%, var(--surface-1));
+}
+@container aim-main (inline-size < 600px) {
+  .aim-head-die { display: none; }
+  .aim-tools .aim-readonly { font-size: 0; gap: 0; padding: 0 7px; }
+  .aim-readonly i { font-size: var(--t-md); }
+}
+.aim-head-bar { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); min-width: 0; }
 .aim-title { flex: 1; display: flex; align-items: center; gap: var(--s3); min-width: 0; }
 .aim-title-text { min-width: 0; }
 .aim-name { margin: 0; border: 0; font: 600 22px/1.15 var(--font-display); letter-spacing: -0.015em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aim-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 3px; font-size: var(--t-md); color: var(--text-2); }
-.aim-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted transparent; text-underline-offset: 3px; transition: color var(--d-fast), text-decoration-color var(--d-fast); }
+.aim-link { min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted transparent; text-underline-offset: 3px; transition: color var(--d-fast), text-decoration-color var(--d-fast); }
 .aim-link:hover { color: var(--accent); text-decoration-color: var(--accent-line); }
 .aim-dot { color: var(--text-3); }
 .aim-kind { margin-top: 3px; font-size: var(--t-md); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -95,30 +118,36 @@
 
 .aim-abilities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s2); }
 .aim-ability {
-  position: relative; overflow: hidden;
-  display: grid; justify-items: center; align-content: center; gap: 2px;
-  min-height: 68px; padding: 6px 4px;
+  display: grid; min-width: 0; overflow: hidden;
   border: 1px solid var(--line); border-radius: var(--r-md);
-  background: var(--surface-1); color: var(--text); cursor: pointer; box-shadow: var(--shadow-card);
-  transition: border-color var(--d-fast), background-color var(--d-fast), transform var(--d-fast) var(--ease-snap);
+  background: var(--surface-1); box-shadow: var(--shadow-card);
+  transition: border-color var(--d-fast), transform var(--d-fast) var(--ease-snap);
 }
-@media (hover: hover) and (pointer: fine) {
-  .aim-ability:hover:not(:disabled) { border-color: var(--accent-line); transform: translateY(-1px); }
+.aim-ability.is-prof { border-color: var(--accent-line); }
+.aim-ability button {
+  min-width: 0; padding: 0; border: 0; border-radius: 0; color: var(--text); background: transparent;
+  font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color var(--d-fast);
 }
-.aim-ability:active:not(:disabled) { transform: scale(0.985); }
-.aim-ability:disabled { cursor: default; }
-.aim-ability-k { font: 600 var(--t-xs) var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
-.aim-ability-m { font: 700 20px/1 var(--font-num); font-variant-numeric: tabular-nums; }
-.aim-ability-v, .aim-ability-s { font: 500 var(--t-sm) var(--font-num); font-variant-numeric: tabular-nums; color: var(--text-2); transition: transform var(--d-base) var(--ease-snap), opacity var(--d-fast); }
-.aim-ability-s { position: absolute; bottom: 7px; inset-inline: 0; text-align: center; color: var(--accent); opacity: 0; transform: translateY(6px); }
-.aim-ability:is(:hover, :focus-visible) .aim-ability-v { opacity: 0; transform: translateY(-6px); }
-.aim-ability:is(:hover, :focus-visible) .aim-ability-s { opacity: 1; transform: none; }
-.aim-ability-save { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
-.aim-ability-save.is-prof { background: var(--accent); border-color: var(--accent); }
-
-.aim-window[data-layout="narrow"] .aim-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@container aim-main (inline-size < 480px) {
-  .aim-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.aim-ability button:disabled { cursor: default; opacity: 1; }
+.aim-ability button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.aim-ability .aim-ability-check { display: grid; justify-items: center; gap: 2px; padding: 5px 0; }
+.aim-ability-k { font: 600 var(--t-xs) var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.aim-ability-v { color: var(--text); margin-inline-start: 2px; }
+.aim-ability-m { font: 700 20px/1 var(--font-num); }
+.aim-ability .aim-ability-s {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 23px;
+  font: 500 var(--t-sm) var(--font-num); border-top: 1px solid var(--line); background: var(--surface-2); color: var(--text-2);
 }
-
-/* the AIM button in another sheet's header: Foundry's header control with a short label; no theme tokens here */
+.aim-ability.is-prof .aim-ability-s { color: var(--accent); background: color-mix(in oklab, var(--accent) 9%, var(--surface-1)); }
+.aim-ability-s i { font-size: 10px; }
+.aim-ability button:is(:hover, :focus-visible):not(:disabled) { background: var(--accent-soft); color: var(--text); }
+@container aim-main (inline-size < 540px) {
+  .aim-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .aim-ability { grid-template-columns: 1fr 1fr; }
+  .aim-ability .aim-ability-s { flex-direction: column; border-top: 0; border-inline-start: 1px solid var(--line); }
+}
+@container aim-main (inline-size < 650px) {
+  .aim-head { padding: var(--s3); gap: var(--s2); }
+  .aim-name { font-size: 18px; }
+  .aim-title, .aim-head-bar { gap: var(--s2); }
+}

@@ -85,7 +85,12 @@
   position: relative; color: var(--text-2); font: 500 var(--t-body) var(--font-ui); cursor: pointer;
   transition: color var(--d-fast);
 }
-.aim-tab:hover, .aim-tab[aria-selected="true"] { color: var(--text); }
+.aim-tab:hover { color: var(--text); }
+.aim-tab[aria-selected="true"] { color: var(--accent); background: linear-gradient(transparent, var(--accent-soft)); }
+@container aim-main (inline-size < 720px) {
+  .aim-tabs { padding-inline: var(--s2); gap: 0; }
+  .aim-tab { padding-inline: var(--s2); height: 36px; }
+}
 /* a hovered tab previews its underline */
 .aim-tab::after { content: ""; position: absolute; left: var(--s3); right: var(--s3); bottom: 0; height: 2px; border-radius: 2px; background: var(--accent-line); transform: scaleX(0); transition: transform var(--d-base) var(--ease-settle); }
 .aim-tab:hover:not([aria-selected="true"])::after { transform: scaleX(1); }
@@ -95,7 +100,7 @@
 .aim-main.is-scrolled .aim-tabs { z-index: 1; box-shadow: 0 8px 16px -10px var(--scroll-shadow); }
 .aim-tab[hidden] { display: none; }
 .aim-tab-ink {
-  position: absolute; left: 0; bottom: -1px; height: 2px; width: 100px;
+  position: absolute; left: 0; bottom: 0; height: 2px; width: 100px;
   border-radius: 2px; background: var(--accent);
   transform-origin: left; transform: scaleX(0);
   transition: transform var(--d-slow) var(--ease-settle);
@@ -121,7 +126,7 @@
 .aim-ibtn:hover:not(:disabled) { color: var(--text); border-color: var(--line-strong); background-color: var(--surface-2); }
 .aim-ibtn:active:not(:disabled) { transform: scale(0.95); }
 .aim-ibtn:focus-visible, .aim-tab:focus-visible, .aim-btn:focus-visible,
-.aim-window :is(input, select, textarea, .aim-pip, .aim-ability, .aim-choice button, .aim-swatch):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.aim-window :is(input, select, textarea, .aim-pip, .aim-choice button, .aim-swatch):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .aim-btn {
   height: var(--ctrl-h); padding: 0 var(--s3);
   border: 1px solid var(--line-strong); border-radius: var(--r-sm);

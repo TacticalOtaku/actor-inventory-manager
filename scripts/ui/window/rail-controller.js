@@ -67,7 +67,7 @@ export class RailController {
         type: actor.type,
         // dnd5e shows the bastion tab only when bastions are on and the character has reached the threshold level.
         bastion: Boolean(dnd5e.applications.actor.CharacterActorSheet?.hasBastion?.(actor)),
-        polymorphed: Boolean(actor.isPolymorphed)
+        polymorphed: this.app.canEdit && Boolean(actor.isPolymorphed)
       }).map((entry) => [entry, true]))
     };
   }
@@ -118,15 +118,16 @@ export class RailController {
     this._glints = startRuneGlints(this.app);
   }
 
-  afterRender(parts) {
+  afterRender(parts, rail) {
     if (parts.includes("rail")) {
       this.bindRail();
       // Only a redrawn rail shows the change; a later rail redraw (dnd5e adding Bloodied) waits until it has played.
-      const next = railSnapshot(this.app.actor);
+      const next = railSnapshot(rail);
       const playing = playRailChanges(this.app.element, this._railPrev, next);
       this.app._redraws.holdRail(playing ? 1100 : 0);
       this._railPrev = next;
     }
+    if (!parts.includes("main")) return;
     // The orb that just became ready to level throws golden stars.
     const ready = Boolean(this.app.element.querySelector(".aim-level.is-ready"));
     if (ready && this._orbReady === false) {
@@ -140,7 +141,7 @@ export class RailController {
     const el = this.app.element;
     el.querySelector('[data-action="editHp"]')?.addEventListener("contextmenu", (event) => {
       event.preventDefault();
-      if (this.app.canEdit) this.openHpField("в");
+      this.tempHp();
     });
     el.querySelector("[data-exhaustion]")?.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -217,9 +218,15 @@ export class RailController {
     const entry = parseHpEntry(input.value);
     input.classList.toggle("is-invalid", (Boolean(input.value.trim()) && !entry) || this.app._edits.state("hp").invalid);
     if (!band) return;
-    const hp = readRail(this.app.actor).hp;
-    if (!entry || !hp.max) { band.hidden = true; return; }
-    const after = previewHp(hp, entry);
+    const output = this.app.element.querySelector("[data-hp-result]");
+    const hp = this.app.actor.system?.attributes?.hp;
+    if (!entry || !hp?.max) {
+      band.hidden = true;
+      if (output) output.textContent = "";
+      return;
+    }
+    const after = previewHp({ value: hp.value, max: hp.max, temp: hp.temp ?? 0 }, entry);
+    if (output) output.textContent = t("AIM.window.hp.preview", { value: after.value, max: hp.max, temp: after.temp });
     const from = Math.min(hp.value, after.value) / hp.max;
     const to = Math.max(hp.value, after.value) / hp.max;
     band.hidden = from === to;
@@ -282,7 +289,7 @@ export class RailController {
 
   async revertForm() {
     this.menuOpen = false;
-    await this.app.actor.revertOriginalForm?.();
+    if (this.app.canEdit) await this.app.actor.revertOriginalForm?.();
   }
 
   openDocument(target) {
@@ -336,7 +343,7 @@ export class RailController {
   }
 
   tempHp() {
-    if (game.user.isGM) this.openHpField("в");
+    if (this.app.canEdit) this.openHpField(game.i18n.lang === "ru" ? "в" : "t");
   }
 
   async rollHitDie(target) {
@@ -406,8 +413,10 @@ export class RailController {
   async endConcentration(target) {
     if (!this.app.canEdit) return;
     const effect = await this.app._effects.effectFrom(target);
+    // dnd5e treats a missing target as “end every concentration”.
+    if (!effect || !this.app.canEdit) return;
     this.app._effects.measureEffects();
-    return this.app.actor.endConcentration(effect ?? undefined);
+    return this.app.actor.endConcentration(effect);
   }
 
   dispose() {

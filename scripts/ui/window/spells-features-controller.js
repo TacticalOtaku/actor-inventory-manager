@@ -2,7 +2,6 @@
 // AIM: Actor Window - Spells, Features & Favorites Controller
 // ─────────────────────────────────────────────────────────
 
-import { MODULE_ID } from "../../constants.js";
 import { reorderFavorites, tabForFavorite } from "../../core/favorites.js";
 import { applyUsesEntry } from "../../core/features.js";
 import { pipTarget } from "../../core/spellbook.js";
@@ -13,8 +12,6 @@ import { buildFeaturesContext } from "../features.js";
 import { glideFrom, measure } from "../motion.js";
 import { floatText } from "../rail.js";
 import { buildSpellsContext, playSlotChanges, preparationWarning, slotSnapshot } from "../spells.js";
-
-const getSetting = (key) => game.settings.get(MODULE_ID, key);
 
 // Uses waiting on dnd5e, whose dialog may stay open: a warning or error meanwhile marks each one refused.
 const watchedUses = new Set();
@@ -48,8 +45,6 @@ function unwatchNotices(use) {
 export class SpellsFeaturesController {
   constructor(app) {
     this.app = app;
-    this.spellQuery = "";
-    this.featureQuery = "";
     this._slotsPrev = null;
     this._prepOver = false;
     this._spellGlide = null;
@@ -84,13 +79,11 @@ export class SpellsFeaturesController {
 
   buildSpellsContext(detail, favIds) {
     return buildSpellsContext(this.app.actor, {
-      prefs: getSetting("listPrefs"),
-      query: this.spellQuery,
+      ...this.app._equipment.listState("spells"),
       selectedKey: this.app._equipment.selectedKey,
       detail,
       favIds,
-      canEdit: this.app.canEdit,
-      collapsed: this.app._equipment.collapsed
+      canEdit: this.app.canEdit
     });
   }
 
@@ -100,13 +93,11 @@ export class SpellsFeaturesController {
 
   buildFeaturesContext(detail, favIds) {
     return buildFeaturesContext(this.app.actor, {
-      prefs: getSetting("listPrefs"),
-      query: this.featureQuery,
+      ...this.app._equipment.listState("features"),
       selectedKey: this.app._equipment.selectedKey,
       detail,
       favIds,
       canEdit: this.app.canEdit,
-      collapsed: this.app._equipment.collapsed,
       usesEditing: this.app.usesEditing,
       usesDraft: this.app.usesDraft
     });
@@ -121,13 +112,14 @@ export class SpellsFeaturesController {
     this._prepOver = Boolean(this.app.element?.querySelector("[data-prep-counter].is-over"));
   }
 
-  afterRender() {
+  afterRender({ main, rail }) {
     const el = this.app.element;
-    playSlotChanges(el, this._slotsPrev, this._castSchool, el.dataset.motion);
-    if (this._favGlide) {
+    if (rail && this._favGlide) {
       if (this.app.motionOn) glideFrom(el.querySelector("[data-favorites]") ?? el, ".aim-fav", this._favGlide);
       this._favGlide = null;
     }
+    if (!main) return;
+    playSlotChanges(el, this._slotsPrev, this._castSchool, el.dataset.motion);
     const counter = el.querySelector("[data-prep-counter].is-over");
     if (counter && !this._prepOver && this.app.motionOn) this.app.shake(counter);
     if (this._spellGlide) {

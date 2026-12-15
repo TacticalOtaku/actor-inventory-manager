@@ -5,13 +5,10 @@
 import { MODULE_ID, REFRESH_HOOK } from "../constants.js";
 import { canEditActor, canViewActor, isSupportedActor } from "../core/actor-scope.js";
 import { ALWAYS_TAB, SHEET_TABS, fallbackTab, partsForActorChange, partsForEffectChange, visibleTabs } from "../core/actor-window.js";
-import { LIST_FILTERS, withListPref } from "../core/inventory.js";
-import { SPELL_FILTERS } from "../core/spellbook.js";
-import { FEATURE_FILTERS } from "../core/features.js";
 import { isPhysicalItem } from "../core/item-classifier.js";
 import { WindowRenderQueue } from "../core/window-render-queue.js";
 import { LOG } from "../foundry/logger.js";
-import { readFeatures, readNpc } from "../integrations/dnd5e.js";
+import { readNpc } from "../integrations/dnd5e.js";
 import { CONTAINER_RULES_HOOK } from "../integrations/weighty-containers.js";
 import { styleScItemRows } from "../integrations/sc-rarity-colors.js";
 import { TRADE_HOOK, isTradeLocked } from "../trade/service.js";
@@ -19,7 +16,7 @@ import { preloadBursts } from "./bursts.js";
 import { EFFECT_TEMPLATES } from "./effects.js";
 import { EQUIPMENT_TEMPLATES, buildItemDetail, closeItemMenu } from "./equipment.js";
 import { favoriteItemIds, hasFavorites } from "./favorites.js";
-import { FEATURE_TEMPLATES, featureMode, hasFeatures } from "./features.js";
+import { FEATURE_TEMPLATES, featureMode } from "./features.js";
 import { t } from "./html.js";
 import { InlineEdits } from "./inline-edits.js";
 import { bindInventoryDrag } from "./inventory-drag.js";
@@ -29,7 +26,7 @@ import { OVERVIEW_TEMPLATES, hasOverview } from "./overview.js";
 import { REST_HOOK, holdRestored, playLongRest } from "./rail.js";
 import { SPELL_TEMPLATES } from "./spells.js";
 import { bindTooltips, releaseTooltips } from "./tooltips.js";
-import { TradePanel, isNewItem, offerButton } from "./trade.js";
+import { TradePanel } from "./trade.js";
 import { EFFECTS_OVERVIEW_ACTIONS, EffectsOverviewController } from "./window/effects-overview-controller.js";
 import { EQUIPMENT_ACTIONS, EquipmentController } from "./window/equipment-controller.js";
 import { RAIL_ACTIONS, RailController } from "./window/rail-controller.js";
@@ -44,12 +41,6 @@ const OPEN_WINDOWS = new Map();
 
 /** What comes in as a cascade when a tab or a section opens. */
 const CASCADE = ".aim-rowwrap > [data-row], .aim-effwrap, .aim-check, .aim-card";
-
-/** The search fields and the window state each one filters. */
-const SEARCH_FIELDS = { inventorySearch: "query", spellSearch: "spellQuery", featureSearch: "featureQuery" };
-
-/** The filters each tab knows. */
-const TAB_FILTERS = { equipment: LIST_FILTERS, spells: SPELL_FILTERS, features: FEATURE_FILTERS };
 
 const hasLegendary = (actor) => Object.values(readNpc(actor)?.legendary ?? {}).some(Boolean);
 
@@ -90,8 +81,8 @@ export class ActorWindow extends WindowBase {
   };
 
   static PARTS = {
-    rail: { template: `${TEMPLATES}/rail.hbs`, templates: EFFECT_TEMPLATES },
-    main: { template: `${TEMPLATES}/main.hbs`, templates: [...EQUIPMENT_TEMPLATES, ...SPELL_TEMPLATES, ...FEATURE_TEMPLATES, ...EFFECT_TEMPLATES, ...OVERVIEW_TEMPLATES], scrollable: [".aim-panel"] },
+    rail: { template: `${TEMPLATES}/rail.hbs`, templates: EFFECT_TEMPLATES, scrollable: [""] },
+    main: { template: `${TEMPLATES}/main.hbs`, templates: [...EQUIPMENT_TEMPLATES, ...SPELL_TEMPLATES, ...FEATURE_TEMPLATES, ...EFFECT_TEMPLATES, ...OVERVIEW_TEMPLATES], scrollable: [".aim-panel:not([hidden])", ".aim-tabs"] },
     inspector: { template: `${TEMPLATES}/inspector.hbs`, templates: EQUIPMENT_TEMPLATES, scrollable: [""] },
     drawer: { template: `${TEMPLATES}/drawer.hbs`, scrollable: [".aim-drawer-body"] },
     trade: { template: `${TEMPLATES}/trade.hbs`, scrollable: [".aim-trade-body"] }
@@ -121,6 +112,7 @@ export class ActorWindow extends WindowBase {
         ui.notifications?.warn(t(`AIM.notifications.${saved ? "inlineEditRefreshFailed" : "inlineEditFailed"}`));
       }
     });
+    this._effectsStale = false;
     this._hooks = [];
     this._redraws = new WindowRenderQueue({
       parts: Object.keys(this.constructor.PARTS),
@@ -137,26 +129,6 @@ export class ActorWindow extends WindowBase {
   get coinDraft() { return this._edits.state("coin").text; }
   get usesEditing() { return this._edits.state("uses").target; }
   get usesDraft() { return this._edits.state("uses").text; }
-
-  get menuOpen() { return this._rail.menuOpen; }
-  set menuOpen(value) { this._rail.menuOpen = value; }
-  get xpOpen() { return this._rail.xpOpen; }
-  set xpOpen(value) { this._rail.xpOpen = value; }
-  get askReset() { return this._settings.askReset; }
-  set askReset(value) { this._settings.askReset = value; }
-  get query() { return this._equipment.query; }
-  set query(value) { this._equipment.query = value; }
-  get collapsed() { return this._equipment.collapsed; }
-  get selected() { return this._equipment.selected; }
-  set selected(value) { this._equipment.selected = value; }
-  get selectedKey() { return this._equipment.selectedKey; }
-  set selectedKey(value) { this._equipment.selectedKey = value; }
-  get spellQuery() { return this._spells.spellQuery; }
-  set spellQuery(value) { this._spells.spellQuery = value; }
-  get featureQuery() { return this._spells.featureQuery; }
-  set featureQuery(value) { this._spells.featureQuery = value; }
-  get effectOpen() { return this._effects.effectOpen; }
-  set effectOpen(value) { this._effects.effectOpen = value; }
 
   get canEdit() {
     return canEditActor(this.actor, game.user);
@@ -179,76 +151,112 @@ export class ActorWindow extends WindowBase {
     const live = foundry.utils.fromUuidSync(this.actorKey);
     if (live?.documentName === "Actor") this.actor = live;
     const actor = this.actor;
-    const tabs = this.#tabs();
-    this.tab = fallbackTab(this.tab, tabs.filter((tab) => !tab.hidden).map((tab) => tab.id));
-    for (const tab of tabs) tab.active = tab.id === this.tab;
-    const selectedItem = this._equipment.selected ? actor.items.get(this._equipment.selected) : null;
-    if (!selectedItem) this._equipment.selected = this._equipment.selectedKey = null;
-    // A redraw without the tabs or the inspector (an HP tick) skips their rows, the details and the biography.
-    const body = options.parts?.some((part) => part === "main" || part === "inspector") ?? true;
-    const detail = body && selectedItem ? await buildItemDetail(selectedItem, { canEdit: this.canEdit }) : null;
-    const favIds = favoriteItemIds(actor);
-    const trade = this.trade.context();
-    const hasSpells = this._spells.hasSpells();
-    return {
-      trade,
-      tradeLock: isTradeLocked(actor),
-      offerRows: body ? Object.fromEntries(actor.items.map((item) => [item.id, offerButton(trade, item)]).filter(([, state]) => state)) : {},
-      newItems: body ? Object.fromEntries(actor.items.filter(isNewItem).map((item) => [item.id, true])) : {},
-      ...(await super._prepareContext(options)),
-      windowId: this.id,
-      actor,
-      canEdit: this.canEdit,
-      ...this._rail.buildHeaderContext(),
-      tabs,
-      pendingText: t("AIM.window.panelPending"),
-      askReset: this._settings.askReset,
-      settings: this._settings.buildContext({
+    const parts = options.parts ?? Object.keys(this.constructor.PARTS);
+    const main = parts.includes("main");
+    const rail = parts.includes("rail");
+    const drawer = parts.includes("drawer");
+    const inspector = parts.includes("inspector");
+    const context = { ...(await super._prepareContext(options)), windowId: this.id, actor, canEdit: this.canEdit };
+    // A search still goes through Foundry's render queue. Only the matching panel is patched.
+    const searchTab = options.searchTab;
+    if (main && parts.length === 1 && !options.isFirstRender && ["equipment", "spells", "features"].includes(searchTab)
+      && this.element?.querySelector(`[data-panel="${searchTab}"] .aim-search`)) {
+      context.searchTab = searchTab;
+    }
+    if ((main && (!context.searchTab || searchTab === "equipment")) || parts.includes("trade")) context.trade = this.trade.context();
+    if (main || inspector) {
+      const item = this._equipment.selected && actor.items.get(this._equipment.selected);
+      if (!item) this._equipment.selected = this._equipment.selectedKey = null;
+      const detail = item ? await buildItemDetail(item, { canEdit: context.canEdit }) : null;
+      if (inspector) context.inspector = item ? this._equipment.buildInspector(item, detail) : null;
+      if (context.searchTab) {
+        context.tabs = [{ id: searchTab }];
+        await this.#prepareLists(context, detail, [searchTab]);
+        return context;
+      }
+      if (main) await this.#prepareMain(context, detail);
+    }
+    if (!main && !rail && !drawer) return context;
+
+    const hasSpells = context.hasSpells ?? this._spells.hasSpells();
+    const hidden = getSetting("hiddenTabs") ?? [];
+    if (drawer) {
+      context.askReset = this._settings.askReset;
+      context.settings = this._settings.buildContext({
         hasSpells,
         hasLegendary: hasLegendary(actor),
-        missingTabs: this.#missingTabs(),
+        missingTabs: context.missingTabs ?? this.#missingTabs(hasSpells),
         tabLabel: (id) => this.#tabLabel(id),
         railBlockLabel
-      }),
-      hpEditing: this.hpEditing,
-      hpDraft: this.hpDraft,
-      inv: body && await this._equipment.buildContext(detail, favIds),
-      inspector: body && selectedItem ? this._equipment.buildInspector(selectedItem, detail) : null,
-      spells: body && hasSpells ? this._spells.buildSpellsContext(detail, favIds) : null,
-      prepWarning: this._spells.prepWarning(),
-      favorites: await this._spells.buildFavoritesContext(),
-      canFavorite: hasFavorites(actor) && this.canEdit,
-      features: body && this._spells.buildFeaturesContext(detail, favIds),
-      effects: await this._effects.buildEffectsContext(),
-      overview: body ? this._effects.buildOverviewContext() : null,
-      bio: body && await this._effects.buildBiographyContext(),
-      doll: body && this._equipment.buildDollContext(),
-      ...this._rail.buildRailContext({ hasSpells })
-    };
+      });
+    }
+    if (rail) {
+      Object.assign(context, this._rail.buildRailContext({ hasSpells }));
+      context.identity ??= this._rail.buildIdentity();
+      context.hpEditing = this.hpEditing;
+      context.hpDraft = this.hpDraft;
+      context.linkSpells = !hidden.includes("spells");
+      context.linkEffects = !hidden.includes("effects");
+      if (context.blocks.favorites) context.favorites = await this._spells.buildFavoritesContext();
+    }
+    const showEffects = main && !hidden.includes("effects");
+    if (showEffects) this._effectsStale = false;
+    if (showEffects || context.blocks?.effects) {
+      context.effects = await this._effects.buildEffectsContext({ tab: showEffects, rail: Boolean(context.blocks?.effects) });
+    }
+    return context;
   }
 
-  /** Tabs this actor has nothing for: no spells, a vehicle without actions, no overview. */
-  #missingTabs() {
-    const missing = this._spells.hasSpells() ? [] : ["spells"];
-    if (this.actor.type === "vehicle" && !hasFeatures(this.actor)) missing.push("features");
+  async #prepareMain(context, detail) {
+    const { actor } = context;
+    const counts = { equipment: 0, spells: 0, features: 0 };
+    const attacks = featureMode(actor) === "action";
+    for (const item of actor.items) {
+      if (item.type === "spell") counts.spells++;
+      if (item.type === "feat" || (attacks && item.type === "weapon")) counts.features++;
+      if (isPhysicalItem(item)) counts.equipment++;
+    }
+    context.hasSpells = counts.spells > 0;
+    context.missingTabs = this.#missingTabs(context.hasSpells, counts.features);
+    const shown = visibleTabs({ hidden: getSetting("hiddenTabs") ?? [], missing: context.missingTabs });
+    this.tab = fallbackTab(this.tab, shown);
+    context.tabs = SHEET_TABS.map((id) => ({
+      id, label: this.#tabLabel(id), count: counts[id] || "", hidden: !shown.includes(id), active: id === this.tab
+    }));
+    Object.assign(context, this._rail.buildHeaderContext());
+    context.prepWarning = this._spells.prepWarning();
+    if (shown.includes("overview")) context.overview = this._effects.buildOverviewContext();
+    const [, bio] = await Promise.all([
+      this.#prepareLists(context, detail, shown),
+      shown.includes("biography") ? this._effects.buildBiographyContext() : null
+    ]);
+    context.bio = bio;
+  }
+
+  async #prepareLists(context, detail, shown) {
+    const { actor, trade } = context;
+    const favIds = favoriteItemIds(actor);
+    context.canFavorite = hasFavorites(actor) && context.canEdit;
+    if (shown.includes("spells")) context.spells = this._spells.buildSpellsContext(detail, favIds);
+    if (shown.includes("features")) context.features = this._spells.buildFeaturesContext(detail, favIds);
+    if (!shown.includes("equipment")) return;
+    context.tradeLock = isTradeLocked(actor);
+    context.doll = this._equipment.buildDollContext();
+    context.inv = await this._equipment.buildContext(detail, favIds, trade);
+  }
+
+  #missingTabs(hasSpells, featureCount) {
+    const missing = hasSpells ? [] : ["spells"];
+    if (this.actor.type === "vehicle") {
+      const hasActions = featureCount ?? this.actor.items.some((item) => item.type === "feat" || item.type === "weapon");
+      if (!hasActions) missing.push("features");
+    }
     if (!hasOverview(this.actor)) missing.push("overview");
     return missing;
   }
 
   #tabLabel(id) {
     return t(id === "features" && featureMode(this.actor) === "action" ? "AIM.window.tabs.actions" : `AIM.window.tabs.${id}`);
-  }
-
-  /** The tabs, with how many items, spells and features each one lists. */
-  #tabs() {
-    const shown = visibleTabs({ hidden: getSetting("hiddenTabs") ?? [], missing: this.#missingTabs() });
-    const items = [...this.actor.items];
-    const counts = {
-      equipment: items.filter(isPhysicalItem).length,
-      spells: items.filter((item) => item.type === "spell").length,
-      features: readFeatures(this.actor, { attacks: featureMode(this.actor) === "action" }).length
-    };
-    return SHEET_TABS.map((id) => ({ id, label: this.#tabLabel(id), count: counts[id] || "", hidden: !shown.includes(id) }));
   }
 
   /* ─── Rendering ─── */
@@ -290,13 +298,18 @@ export class ActorWindow extends WindowBase {
     this.#hook("deleteScene", (scene) => this.actorKey.startsWith(`${scene.uuid}.`) && this.close());
     for (const name of ["createItem", "updateItem", "deleteItem"]) this.#hook(name, (doc) => mine(doc) && rerender());
     for (const name of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) {
-      this.#hook(name, (effect) => mine(effect) && this._redraws.enqueue(partsForEffectChange({
-        onActor: effect.parent === this.actor,
-        changes: effect.changes ?? [],
-        statuses: [...(effect.statuses ?? [])]
-      }, this.tab)));
+      this.#hook(name, (effect) => {
+        if (!mine(effect)) return;
+        const parts = partsForEffectChange({
+          onActor: effect.parent === this.actor,
+          changes: effect.system?.changes ?? effect.changes ?? [],
+          statuses: [...(effect.statuses ?? [])]
+        }, this.tab);
+        if (parts && !parts.includes("main")) this._effectsStale = true;
+        this._redraws.enqueue(parts);
+      });
     }
-    this.#hook(REFRESH_HOOK, rerender);
+    this.#hook(REFRESH_HOOK, (parts) => this._redraws.enqueue(parts));
     this.#hook(TRADE_HOOK, (state) => this._tradeCtrl.onTradeHook(state));
     this.#hook(CONTAINER_RULES_HOOK, rerender);
     this.#hook("dnd5e.createActivityTemplate", (activity) => activity?.actor?.uuid === this.actorKey && this._spells.awaitTemplate());
@@ -344,7 +357,6 @@ export class ActorWindow extends WindowBase {
     const el = this.element;
     el.addEventListener("keydown", (event) => this.#onKeydown(event));
     el.addEventListener("change", (event) => this.#onChange(event));
-    el.addEventListener("pointerdown", (event) => this._equipment.clearSearchIfAway(event.target));
     el.addEventListener("click", (event) => {
       if (event.target.closest("button, input, a, label, select")) return;
       const row = event.target.closest("[data-row]");
@@ -354,8 +366,7 @@ export class ActorWindow extends WindowBase {
     });
     el.addEventListener("input", (event) => {
       if (event.target.matches?.("[data-offer-qty], [data-trade-coin]")) return this.trade.input(event.target);
-      const field = SEARCH_FIELDS[event.target.name];
-      if (field) this._equipment.handleSearchInput(event.target, field);
+      if (event.target.matches?.(".aim-search input")) this._equipment.handleSearchInput(event.target);
     });
     el.addEventListener("contextmenu", (event) => {
       if (event.target.closest(".aim-level")) {
@@ -381,7 +392,6 @@ export class ActorWindow extends WindowBase {
       if (this._equipment.openContextMenu(event)) event.preventDefault();
     });
     el.addEventListener("focusout", (event) => {
-      this._equipment.handleFocusOut(event);
       if (event.target.matches?.("[data-bio-field]")) this._redraws.resume();
     });
     el.addEventListener("close", (event) => event.target.matches?.("[data-bio-editor]") && this._redraws.resume(), { capture: true });
@@ -397,9 +407,15 @@ export class ActorWindow extends WindowBase {
 
   async _preRender(context, options) {
     await super._preRender(context, options);
-    this._tradeCtrl.captureFocus();
-    this._equipment.capturePreRender();
-    this._spells.capturePreRender();
+    if (options.parts.includes("trade")) this._tradeCtrl.captureFocus();
+    if (options.parts.includes("main") && !context.searchTab) {
+      // The user can switch tabs while an async description or container load resolves.
+      if (context.tabs.some((tab) => tab.id === this.tab && !tab.hidden)) {
+        for (const tab of context.tabs) tab.active = tab.id === this.tab;
+      }
+      this._equipment.capturePreRender();
+      this._spells.capturePreRender();
+    }
   }
 
   /** The main part is patched in place, not replaced: only what changed is restyled and laid out again (#9). */
@@ -409,7 +425,12 @@ export class ActorWindow extends WindowBase {
       const drawer = content.querySelector('[data-application-part="drawer"]');
       const drawerFocus = result.drawer && drawer?.contains(active) ? active : null;
       const prior = result.main && content.querySelector('[data-application-part="main"]');
-      if (prior) {
+      const panel = options.searchTab && result.main?.querySelector(":scope > .aim-panels > [data-search-panel]");
+      if (panel && prior) {
+        const current = prior.querySelector(`[data-panel="${panel.dataset.panel}"]`);
+        if (current?.firstElementChild && panel.firstElementChild) morph(current.firstElementChild, panel.firstElementChild);
+        delete result.main;
+      } else if (prior) {
         const state = {};
         this._preSyncPartState("main", result.main, prior, state);
         morph(prior, result.main);
@@ -425,19 +446,32 @@ export class ActorWindow extends WindowBase {
   _onRender(context, options) {
     super._onRender(context, options);
     this._redraws.resume();
+    if (context.searchTab) {
+      const panel = this.element.querySelector(`[data-panel="${context.searchTab}"]`);
+      if (panel) styleScItemRows(panel, this.actor);
+      if (context.searchTab === "equipment") this._equipment.bindLoadoutToolbar();
+      this._edits.mount(this.element);
+      return;
+    }
     this._settings.syncDrawer(this.element.classList.contains("is-settings"));
     this._settings.applyRootState();
     this._settings.applyLayout({ animate: false });
-    this.moveInk();
-    this.railEdges();
-    this._rail.afterRender(options.parts);
-    this._spells.afterRender();
-    this._effects.afterRender();
-    this._edits.mount(this.element);
-    this._equipment.afterRender();
-    if (options.parts.includes("main")) styleScItemRows(this.element, this.actor);
-    this._equipment.playLanding();
-    this._tradeCtrl.afterRender(options);
+    const main = options.parts.includes("main");
+    const rail = options.parts.includes("rail");
+    if (rail) this.railEdges();
+    if (main || rail) {
+      this._rail.afterRender(options.parts, context.rail);
+      this._spells.afterRender({ main, rail });
+      this._effects.afterRender();
+      this._edits.mount(this.element);
+    }
+    if (main) {
+      this.moveInk();
+      this._equipment.afterRender();
+      styleScItemRows(this.element, this.actor);
+      this._equipment.playLanding();
+    }
+    if (options.parts.includes("trade")) this._tradeCtrl.afterRender();
   }
 
   async _preClose(options) {
@@ -522,9 +556,11 @@ export class ActorWindow extends WindowBase {
 
   /** Shows a tab; false for one the user hid, which a favorite does not open either. */
   switchTo(tab) {
-    if (!tab || this.element.querySelector(`.aim-tab[data-tab="${tab}"]`)?.hidden) return false;
+    if (!SHEET_TABS.includes(tab) || !this.element.querySelector(`.aim-tab[data-tab="${tab}"]:not([hidden])`)) return false;
+    if (this.element.dataset.layout === "compact") this._settings.expand();
     if (tab === this.tab) return true;
     this.tab = tab;
+    if (tab === "effects" && this._effectsStale) this._redraws.request(["main"]);
     for (const button of this.element.querySelectorAll(".aim-tab")) {
       const active = button.dataset.tab === tab;
       button.setAttribute("aria-selected", String(active));
@@ -565,10 +601,6 @@ export class ActorWindow extends WindowBase {
 
   itemFrom(node) {
     return this.actor.items.get(node?.closest("[data-item-id]")?.dataset.itemId);
-  }
-
-  async savePrefs(patch, tab = "equipment") {
-    await game.settings.set(MODULE_ID, "listPrefs", withListPref(getSetting("listPrefs") ?? {}, tab, patch, TAB_FILTERS[tab]));
   }
 
   shake(node) {

@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────
 
 import { MODULE_ID } from "../constants.js";
-import { VIEWS, VIEW_ICONS, listPrefsFor } from "../core/inventory.js";
+import { VIEWS, VIEW_ICONS } from "../core/inventory.js";
 import { SPELL_FILTERS, castable, groupSpellbook, preparationState, ready as isReady } from "../core/spellbook.js";
 import { extractSpellSlots, readSpellPreparation, readSpellbook } from "../integrations/dnd5e.js";
 import { scSchoolColor } from "../integrations/sc-rarity-colors.js";
@@ -18,8 +18,7 @@ const MAX_USE_PIPS = 8;
 
 
 /** Slot tracks per circle, then the warlock's pact track. */
-export function spellSlotTracks(actor) {
-  const slots = extractSpellSlots(actor);
+function spellSlotTracks(slots) {
   const track = (slot, label) => ({
     key: slot.key,
     label,
@@ -43,12 +42,13 @@ export function preparationWarning(actor) {
 /**
  * Everything the spells tab draws.
  * @param {Actor} actor
- * @param {{prefs: object, query: string, selectedKey: string|null, detail: object|null, canEdit: boolean, collapsed: Set<string>}} state
+ * @param {{prefs: object, narrowed: boolean, query: string, selectedKey: string|null, detail: object|null, canEdit: boolean, collapsed: Set<string>}} state
  */
 export function buildSpellsContext(actor, state) {
-  const prefs = listPrefsFor(state.prefs, "spells", SPELL_FILTERS);
-  const tracks = spellSlotTracks(actor);
-  const slotLevels = [...new Set(extractSpellSlots(actor).filter((s) => s.key !== "pact").map((s) => s.level))];
+  const { prefs, narrowed } = state;
+  const slots = extractSpellSlots(actor);
+  const tracks = spellSlotTracks(slots);
+  const slotLevels = [...new Set(slots.filter((s) => s.key !== "pact").map((s) => s.level))];
   const book = groupSpellbook(readSpellbook(actor), { slotLevels, filters: prefs.filters, query: state.query, locale: game.i18n.lang });
   const prep = preparationState(readSpellPreparation(actor));
 
@@ -95,12 +95,13 @@ export function buildSpellsContext(actor, state) {
   return {
     prefs,
     query: state.query,
-    emptyText: t(state.query || prefs.filters.length ? "AIM.window.inv.notFound" : "AIM.window.inv.empty"),
+    count: book.count, narrowed,
+    emptyText: t("AIM.window.inv.empty"),
     views: VIEWS.map((id) => ({ id, icon: VIEW_ICONS[id], label: t(`AIM.window.inv.views.${id}`), active: id === prefs.view })),
     filters: SPELL_FILTERS.map((id) => ({ id, label: t(`AIM.window.spells.filters.${id}`), on: prefs.filters.includes(id) })),
     tracks,
-    prepared: { entries: book.prepared.map(row("prep")), counter, show: Boolean(counter) || book.prepared.length > 0, collapsed: state.collapsed.has("prepared") },
-    circles: book.circles.map((circle) => ({
+    prepared: { entries: book.prepared.map(row("prep")), counter, show: (!narrowed && Boolean(counter)) || book.prepared.length > 0, collapsed: state.collapsed.has("prepared") },
+    circles: book.circles.filter((circle) => !narrowed || circle.entries.length).map((circle) => ({
       id: `circle${circle.level}`,
       label: circle.level ? t("AIM.window.spells.circle", { level: circle.level }) : t("AIM.window.spells.cantrips"),
       meta: circle.level ? (slotsOf(circle.level) ? `${slotsOf(circle.level).value} / ${slotsOf(circle.level).max}` : "") : t("AIM.window.spells.noSlots"),
@@ -110,7 +111,7 @@ export function buildSpellsContext(actor, state) {
     extras: [
       book.hasInnate && { id: "innate", label: t("AIM.window.spells.innate"), meta: t("AIM.window.spells.noSlots"), collapsed: state.collapsed.has("innate"), entries: book.innate.map(row("innate")) },
       book.hasAtwill && { id: "atwill", label: t("AIM.window.spells.atwill"), meta: t("AIM.window.spells.noSlots"), collapsed: state.collapsed.has("atwill"), entries: book.atwill.map(row("atwill")) }
-    ].filter(Boolean)
+    ].filter((group) => group && (!narrowed || group.entries.length))
   };
 }
 

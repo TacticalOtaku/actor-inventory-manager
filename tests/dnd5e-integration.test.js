@@ -337,6 +337,8 @@ describe("actor window header reads (dnd5e 5.3.3)", () => {
     });
     actor.system.details.xp.value = 23000;
     assert.equal(readIdentity(actor).xp.ready, true);
+    actor.system.details.level = 20;
+    assert.equal(readIdentity(actor).xp.ready, false);
   });
 });
 
@@ -349,7 +351,10 @@ describe("actor window rail reads (dnd5e 5.3.3)", () => {
     const wizard = { name: "Волшебник", system: { hd: { denomination: "d6" } }, spellcasting: { ability: "int", attack: 7, save: 15, progression: "full" } };
     const actor = {
       classes: { wizard },
-      concentration: { items: new Set([{ name: "Обнаружение магии" }]), effects: new Set() },
+      concentration: { effects: new Set([
+        { uuid: "Actor.a.ActiveEffect.x", getFlag: () => ({ data: { name: "Обнаружение магии" } }) },
+        { uuid: "Actor.a.ActiveEffect.y", name: "Благословение" }
+      ]) },
       system: {
         abilities: { con: { mod: 2 } },
         skills: { prc: { passive: 14 } },
@@ -377,7 +382,10 @@ describe("actor window rail reads (dnd5e 5.3.3)", () => {
     assert.deepEqual(rail.hitDice, { value: 4, max: 6, formula: "d6 + 2" });
     assert.deepEqual(rail.casting, [{ name: "Волшебник", ability: "Интеллект", dc: 15, attack: 7 }]);
     assert.equal(rail.passivePerception, 14);
-    assert.deepEqual(rail.concentration, ["Обнаружение магии"]);
+    assert.deepEqual(rail.concentration, [
+      { uuid: "Actor.a.ActiveEffect.x", name: "Обнаружение магии" },
+      { uuid: "Actor.a.ActiveEffect.y", name: "Благословение" }
+    ]);
     assert.deepEqual(rail.slots.map((s) => [s.level, s.value, s.max]), [[1, 3, 4]]);
   });
 });

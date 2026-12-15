@@ -335,8 +335,8 @@
       "cancel": "Cancel",
       "save": "Save",
       "abilitySave": "Save",
+      "saveRoll": "{ability} saving throw",
       "abilityHint": "Check; Shift for a saving throw",
-      "panelPending": "This tab arrives in the next 2.0 implementation slices.",
       "inspectorEmpty": "Select an entry to see its details.",
       "menu": {
         "openSheet": "Open character sheet",
@@ -443,10 +443,13 @@
       },
       "hp": {
         "edit": "Hit points: change",
+        "bloodied": "Bloodied",
+        "damage": "Deal {n} damage",
+        "heal": "Restore {n} HP",
+        "preview": "→ {value}/{max} HP · {temp} temp",
         "critical": "Critical HP",
         "status": "{value} of {max} hit points",
         "forms": "−7 damage · +5 healing · 20 set · t8 temporary",
-        "max": "max {max}",
         "tempInfo": "temp {temp}",
         "down": "Unconscious",
         "destroyed": "Destroyed",
@@ -556,6 +559,8 @@
           "container": "Containers"
         },
         "empty": "Empty",
+        "results": "Matches {count}",
+        "reset": "Clear search and filters",
         "notFound": "Empty — nothing found",
         "add": "Add: {type}",
         "use": "Use: {name}",

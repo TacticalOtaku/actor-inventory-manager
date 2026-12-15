@@ -4,7 +4,7 @@
 
 import { MODULE_ID } from "../constants.js";
 import { FEATURE_FILTERS, groupByAction, groupByOrigin, rechargeLabel } from "../core/features.js";
-import { VIEWS, VIEW_ICONS, listPrefsFor } from "../core/inventory.js";
+import { VIEWS, VIEW_ICONS } from "../core/inventory.js";
 import { readFeatures, readIdentity } from "../integrations/dnd5e.js";
 import { t } from "./html.js";
 
@@ -19,20 +19,15 @@ const ACTIVATION_KEYS = { action: "action", bonus: "bonus", reaction: "reaction"
 /** A character groups features by origin; an NPC or a vehicle shows «Действия» by action cost, attacks included. */
 export const featureMode = (actor) => (actor.type === "character" ? "origin" : "action");
 
-/** Whether the tab has anything to show: a vehicle shows it only with features or siege weapons. */
-export function hasFeatures(actor) {
-  return readFeatures(actor, { attacks: featureMode(actor) === "action" }).length > 0;
-}
-
 /**
  * Everything the features tab draws.
  * @param {Actor} actor
- * @param {{prefs: object, query: string, selectedKey: string|null, detail: object|null, canEdit: boolean,
+ * @param {{prefs: object, narrowed: boolean, query: string, selectedKey: string|null, detail: object|null, canEdit: boolean,
  *   collapsed: Set<string>, usesEditing: string|null, usesDraft: string}} state
  */
 export function buildFeaturesContext(actor, state) {
   const mode = featureMode(actor);
-  const prefs = listPrefsFor(state.prefs, "features", FEATURE_FILTERS);
+  const { prefs, narrowed } = state;
   const entries = readFeatures(actor, { attacks: mode === "action" });
   const options = { query: state.query, filters: prefs.filters, locale: game.i18n.lang };
 
@@ -86,11 +81,12 @@ export function buildFeaturesContext(actor, state) {
   }
 
   return {
-    mode,
+    count: groups.reduce((sum, group) => sum + group.entries.length, 0),
+    narrowed,
     prefs,
     query: state.query,
     usesDraft: state.usesDraft,
-    emptyText: t(state.query || prefs.filters.length ? "AIM.window.inv.notFound" : "AIM.window.inv.empty"),
+    emptyText: t("AIM.window.inv.empty"),
     noneText: t(mode === "origin" ? "AIM.window.features.none" : "AIM.window.features.noActions"),
     views: VIEWS.map((id) => ({ id, icon: VIEW_ICONS[id], label: t(`AIM.window.inv.views.${id}`), active: id === prefs.view })),
     filters: FEATURE_FILTERS.map((id) => ({ id, label: t(`AIM.window.features.filters.${id}`), on: prefs.filters.includes(id) })),

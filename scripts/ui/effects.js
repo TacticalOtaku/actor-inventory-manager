@@ -17,13 +17,15 @@ const NEW_EFFECT_IMG = "icons/svg/aura.svg";
 /**
  * The effects of the rail and the tab, the conditions grid and the open row's description.
  * @param {Actor} actor
- * @param {{open: string|null, canFavorite: boolean}} state  open: «where:uuid» of the row whose details show
+ * @param {{open: string|null, canFavorite: boolean, tab: boolean, rail: boolean}} state  open: «where:uuid» of the row whose details show
  */
-export async function buildEffectsContext(actor, { open, canFavorite }) {
+export async function buildEffectsContext(actor, { open, canFavorite, tab, rail }) {
   const options = { statusIds: new Set((CONFIG.statusEffects ?? []).map((s) => s.id)), concentrating: CONFIG.specialStatusEffects?.CONCENTRATING };
   const groups = categorizeEffects(readEffects(actor, { isGM: game.user.isGM }), options);
   const openUuid = open?.split(":").slice(1).join(":");
-  const detail = groups.flatMap((g) => g.entries).some((e) => e.uuid === openUuid) ? await effectDetail(actor, openUuid) : null;
+  const visible = open?.startsWith("rail:") ? rail : tab;
+  const detail = visible && openUuid && groups.some((g) => g.entries.some((e) => e.uuid === openUuid))
+    ? await effectDetail(actor, openUuid) : null;
 
   const row = (where) => (e) => {
     const why = e.suppressedBy ? t(`AIM.window.effects.why.${e.suppressedBy}`) : "";
@@ -44,9 +46,9 @@ export async function buildEffectsContext(actor, { open, canFavorite }) {
   const temporary = groups.find((g) => g.key === "temporary")?.entries ?? [];
   return {
     // Exhaustion keeps its own chip in the rail.
-    rail: temporary.filter((e) => !e.statuses.includes("exhaustion")).map(row("rail")),
-    categories: groups.map((g) => ({ key: g.key, label: t(`AIM.window.effects.categories.${g.key}`), entries: g.entries.map(row("tab")) })),
-    grid: conditionGrid(readStatusEffects(actor), actor.statuses ?? new Set(), game.i18n.lang)
+    rail: rail && temporary.filter((e) => !e.statuses.includes("exhaustion")).map(row("rail")),
+    categories: tab && groups.map((g) => ({ key: g.key, label: t(`AIM.window.effects.categories.${g.key}`), entries: g.entries.map(row("tab")) })),
+    grid: tab && conditionGrid(readStatusEffects(actor), actor.statuses ?? new Set(), game.i18n.lang)
   };
 }
 

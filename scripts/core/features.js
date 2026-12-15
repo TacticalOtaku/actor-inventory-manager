@@ -18,7 +18,7 @@ const MATCH = {
 function narrow(entries, { query = "", filters = [], locale } = {}) {
   const q = query.trim().toLocaleLowerCase(locale);
   return entries
-    .filter((e) => (!q || e.name.toLocaleLowerCase(locale).includes(q)) && filters.every((f) => MATCH[f]?.(e) ?? true))
+    .filter((e) => (!q || e.name.toLocaleLowerCase(locale).includes(q)) && (!filters.length || filters.some((f) => MATCH[f]?.(e))))
     .sort((a, b) => a.name.localeCompare(b.name, locale));
 }
 

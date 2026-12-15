@@ -5,6 +5,7 @@
 .aim-equipment { container: equip / inline-size; }
 .aim-equip { display: grid; gap: var(--s4); align-items: start; }
 @container equip (width < 700px) {
+  .aim-equipment:has(.aim-results) .aim-inventory { order: -1; }
   .aim-equip.has-doll > .aim-doll { width: auto; padding-inline: max(var(--s3), calc(50% - 140px)); }
 }
 @container equip (min-width: 700px) {

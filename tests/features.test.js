@@ -30,6 +30,8 @@ describe("features by origin", () => {
     const passive = groupByOrigin(entries, { classes: ["wizard", "fighter"], filters: ["passive"] });
     assert.deepEqual(passive.map((g) => g.key), ["fighter", "species", "background", "other"]);
     assert.deepEqual(groupByOrigin(entries, { classes: ["fighter"], filters: ["bonus"] }).map((g) => g.entries.map((e) => e.name)), [["Второе дыхание"]]);
+    const multiple = groupByAction(entries, { filters: ["action", "bonus"] });
+    assert.deepEqual(multiple.map((g) => g.key), ["action", "bonus"]);
     assert.deepEqual(groupByOrigin(entries, { classes: ["fighter"], query: "зрен" }).map((g) => g.key), ["species"]);
     assert.equal(groupByOrigin([], { classes: [] }).length, 0);
   });

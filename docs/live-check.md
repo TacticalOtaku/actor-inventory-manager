@@ -5,7 +5,7 @@ steps. The rules being checked are in ADR 0003. Each item names what to do and w
 
 ## Setup
 
-- A test world with dnd5e 5.3.3 on Foundry 14.367, one GM and two player accounts.
+- A test world with dnd5e 6.1.2 on Foundry 14.371, one GM and two player accounts.
 - Test actors: a caster with a class that has advancement, a non-caster, a vehicle and an NPC with a player owner, a
   GM-only NPC.
 - Back up the world before the run and restore it afterwards.
@@ -17,9 +17,9 @@ Run the whole list on set 1, then repeat it on each set after adding its modules
 
 1. dnd5e only.
 2. + midi-qol, DAE, libWrapper, socketlib.
-3. + Tidy 5e Sheets (the line that matches dnd5e 5.3.x).
-4. + Item Piles and «Item Piles: D&D 5e» (`itempilesdnd5e`).
-5. + Weighty Containers, SC - Item Rarity Colors.
+3. + Tidy 5e Sheets (`15.x` line for dnd5e 6.1.x).
+4. + Item Piles `3.4.0+` and «Item Piles: D&D 5e» (`itempilesdnd5e`).
+5. + Weighty Containers `4.0.0+`, SC - Item Rarity Colors `3.0.19+`.
 
 ## Checklist
 
@@ -27,7 +27,7 @@ Run the whole list on set 1, then repeat it on each set after adding its modules
 
 1. «AIM» in the ⋮ menu of the dnd5e sheet opens the window; on set 3 so does the one of the Tidy sheet. The `I` key
    opens it for the controlled token.
-2. A GM-only NPC shows no button and ignores the key; a group actor never gets one.
+2. A GM-only NPC shows no button and ignores the key; `encounter`, `faction`, and group actors never get one.
 3. «Открыть лист персонажа» in the window's «⋯» menu opens the actor's own sheet (dnd5e's, or Tidy's on set 3).
 4. As a non-GM player with «Открывать AIM вместо листа актора» (`replaceActorSheet`) enabled, clicking a supported actor in the Actors directory or double-clicking its token opens the AIM window directly instead of the vanilla sheet, while «Открыть лист персонажа» / «Особые черты» / «Бастион» in AIM's «⋯» menu still open the vanilla sheet (`renderVanillaActorSheet`). As the GM, opening any actor still opens the vanilla sheet normally.
 4. A player with Observer permission gets a read-only window with the «Только просмотр» badge.
@@ -67,24 +67,13 @@ Run the whole list on set 1, then repeat it on each set after adding its modules
 
 ### Integrations
 
-21. On set 4, coins and Item Piles currencies show in the purse and the trade checks in `README.md` pass.
-22. On set 5, container load and restrictions match Weighty Containers, and rarity colours match SC - Item Rarity
-    Colors.
+21. On set 4, coins and Item Piles currencies (including Currency Holder coin containers) show in the purse and the trade checks in `README.md` pass.
+22. On set 5, container load and restrictions match Weighty Containers, and rarity colours and unidentified icon concealment match SC - Item Rarity Colors.
 
 ### Look
 
 23. Both themes, a narrow window and each motion level; with reduced motion on in the OS only «Выключены» is
     available.
-
-### Migration from 1.9 (ADR 0005)
-
-24. Prepare a copy of the test world on 1.9.1 with items in ordinary and quick slots, a custom template, an actor
-    with its own doll, an open trade, and a non-default theme and accent on one client.
-25. Update to 2.0: slots are where they were, quick-slot items are in favorites, presets exist (including «Своя
-    кукла: …»), the theme and accent carried over, the open trade is cancelled with a chat line, the GM gets the
-    report whisper.
-26. A second start changes nothing and sends no report.
-27. Going back to 1.9.1 opens the world with its 1.9 slots and templates.
 
 ### Release
 

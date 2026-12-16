@@ -215,6 +215,19 @@ describe("extractActorVitals", () => {
   it("defaults the walking speed to 30 when the actor has none", () => {
     assert.equal(extractActorVitals(makeActor({ movement: {} })).speedWalk, 30);
   });
+  it("reads movement.speeds including custom types when movement.walk shim is absent (dnd5e 6.1.2)", () => {
+    globalThis.CONFIG = { DND5E: { movementTypes: { hover: "Парение", teleport: { label: "Телепорт" } }, movementUnits: { ft: { abbreviation: "фт" } } } };
+    try {
+      const actor = makeActor({ movement: { units: "ft", speeds: { walk: 25, fly: 50, teleport: 30 } } });
+      const vitals = extractActorVitals(actor);
+      assert.equal(vitals.speedWalk, 25);
+      assert.ok(vitals.speed.includes("25 фт"));
+      assert.ok(vitals.speed.includes("50 фт"));
+      assert.ok(vitals.speed.includes("Телепорт 30 фт"));
+    } finally {
+      delete globalThis.CONFIG;
+    }
+  });
 });
 
 describe("formatItemForDisplay weight", () => {
@@ -458,10 +471,9 @@ describe("container capacity without Weighty Containers (dnd5e 5.3.3)", () => {
 describe("vehicle reads for the doll (dnd5e 5.3.3)", () => {
   afterEach(() => { delete globalThis.CONFIG; });
 
-  it("reads the vehicle type from details.type, falling back to the old vehicleType", async () => {
+  it("reads the vehicle type from details.type", async () => {
     const { readVehicleType } = await import("../scripts/integrations/dnd5e.js");
     assert.equal(readVehicleType({ type: "vehicle", system: { details: { type: "air" } } }), "air");
-    assert.equal(readVehicleType({ type: "vehicle", system: { vehicleType: "land" } }), "land");
     assert.equal(readVehicleType({ type: "character", system: { details: { type: "air" } } }), null);
   });
 
@@ -636,6 +648,22 @@ describe("effects reads (dnd5e 5.3.3, Foundry 14)", () => {
     };
     const galley = { system: { traits: { ci: { value: new Set(["prone"]) } } } };
     assert.deepEqual(readStatusEffects(galley).map((s) => [s.id, s.condition, s.immune]), [["prone", true, true], ["bleeding", false, false], ["dodging", false, false]]);
+
+    // dnd5e 6.1.2 stores CONFIG.statusEffects as a plain id-keyed object instead of an array.
+    globalThis.CONFIG.statusEffects = Object.fromEntries(globalThis.CONFIG.statusEffects.map((s) => [s.id, s]));
+    assert.deepEqual(readStatusEffects(galley).map((s) => s.id), ["prone", "bleeding", "dodging"]);
+  });
+
+  it("hides concealed effects (dnd5e 6.1.2 isConcealed / enchantments)", async () => {
+    const { readEffects } = await import("../scripts/integrations/dnd5e.js");
+    const actor = { documentName: "Actor" };
+    actor.allApplicableEffects = function* () {
+      yield { id: "visible", uuid: "U.1", name: "Visible", parent: actor, statuses: new Set(), duration: {} };
+      yield { id: "bloodied", uuid: "U.2", name: "Bloodied", parent: actor, statuses: new Set(["bloodied"]), duration: {}, isConcealed: true };
+      yield { id: "ench", uuid: "U.3", name: "Concealed Ench", parent: actor, statuses: new Set(), duration: {}, isConcealed: true, system: { isConcealed: true } };
+    };
+    assert.deepEqual(readEffects(actor, { isGM: false }).map((e) => e.id), ["visible"]);
+    assert.deepEqual(readEffects(actor, { isGM: true }).map((e) => e.id), ["visible", "bloodied"]);
   });
 });
 
@@ -726,6 +754,27 @@ describe("tooltip card reads (dnd5e 5.3.3)", () => {
     assert.deepEqual([card.kind, card.subtitle, card.properties, card.rarity, card.school], ["item", "Простое рукопашное • Подсечка", ["Ритуал", "Действие", "Владение"], "common", null]);
   });
 
+  it("reads dnd5e 6.1.2 getTooltipData() with HTML description string, rarities set, and object/string properties", async () => {
+    const { readCardData } = await import("../scripts/integrations/dnd5e.js");
+    globalThis.CONFIG = { DND5E: { currencies: {}, weightUnits: { lb: { abbreviation: "фнт" } } } };
+    const wand = {
+      documentName: "Item", type: "equipment", name: "Жезл", img: "wand.webp", isOwner: true,
+      system: {
+        rarities: new Set(["rare"]),
+        getTooltipData: async () => ({
+          name: "Жезл", img: "wand.webp", subtitle: "Магический предмет",
+          description: "<p>Излучает свет.</p>", properties: ["Магический", "Настройка"],
+          labels: { save: "СЛ 14" }, uses: { value: 5, max: 7 }, weight: { value: 1, units: "lb" }
+        })
+      }
+    };
+    const card = await readCardData(wand);
+    assert.equal(card.description, "<p>Излучает свет.</p>");
+    assert.equal(card.rarity, "rare");
+    assert.deepEqual(card.properties, ["Магический", "Настройка"]);
+    assert.deepEqual(card.stats.map((s) => [s.key, s.value]), [["save", "СЛ 14"], ["uses", "5 / 7"], ["weight", "1 фнт"]]);
+  });
+
   it("keeps an unidentified item's bonuses and rarity off a player's card", async () => {
     const { readCardData } = await import("../scripts/integrations/dnd5e.js");
     globalThis.CONFIG = { DND5E: { currencies: {}, weightUnits: {} } };
@@ -807,8 +856,7 @@ describe("vehicle reads (dnd5e 5.3.3)", () => {
       traits: { size: "grg", keel: { value: 70, units: "ft" }, beam: { units: "ft" } },
       attributes: { hp: { value: 300, max: 300, dt: 15, mt: 20 }, travel: { speeds: { land: 0.5, water: 5, air: 0 }, units: "mph" },
         encumbrance: { value: 4000, max: 200000 }, capacity: { cargo: { value: 100, units: "tn" } } },
-      crew: { max: 4, value: ["Actor.a", "Actor.b"] }, passengers: { max: 6, value: [] }, draft: { value: [] },
-      cargo: { crew: [{ name: "Матросы", quantity: 10 }], passengers: [{ name: "", quantity: 1 }] }
+      crew: { max: 4, value: ["Actor.a", "Actor.b"] }, passengers: { max: 6, value: [] }, draft: { value: [] }
     } };
     const v = readVehicle(ship);
     assert.deepEqual([v.typeLabel, v.size, v.keel, v.beam, v.dt, v.mt], ["Водный транспорт", "Громадный", "70 фт", "", 15, 20]);
@@ -816,7 +864,6 @@ describe("vehicle reads (dnd5e 5.3.3)", () => {
     assert.deepEqual(v.cargo, { load: 2, capacity: 100, unit: "т" });
     assert.deepEqual(v.crew, { max: 4, uuids: ["Actor.a", "Actor.b"] });
     assert.deepEqual(v.draft, { max: null, uuids: [] });
-    assert.deepEqual(v.legacy, [{ kind: "crew", name: "Матросы", quantity: 10 }]);
     globalThis.game = { settings: { get: (scope, key) => key === "metricWeightUnits" } };
     try {
       assert.equal(readVehicle(ship).cargo.load, 5);
@@ -831,30 +878,49 @@ describe("vehicle reads (dnd5e 5.3.3)", () => {
     const spaceship = { type: "vehicle", system: { details: { type: "space" }, traits: {}, attributes: { travel: { speeds: { land: 0.5, water: 0, air: 60 }, units: "mph" } } } };
     assert.equal(readVehicle(spaceship).speed.value, 60);
   });
+  it("computes async draft capacity via VehicleData#getEncumbrance when cargo capacity is unset (dnd5e 6.1.2)", async () => {
+    const { readVehicleCargoCapacity } = await import("../scripts/integrations/dnd5e.js");
+    globalThis.CONFIG = { DND5E: { weightUnits: { lb: { abbreviation: "фнт", conversion: 1 }, tn: { abbreviation: "т", conversion: 2000 } } } };
+    const cart = {
+      type: "vehicle",
+      system: {
+        details: { type: "land" },
+        attributes: { capacity: { cargo: { value: null, units: "tn" } }, encumbrance: { value: 200 } },
+        draft: { value: ["Actor.mule"] },
+        getEncumbrance: async () => ({ max: 1000, value: 200, pct: 20 })
+      }
+    };
+    assert.equal(await readVehicleCargoCapacity(cart), 0.5);
+    assert.equal(await readVehicleCargoCapacity({ type: "vehicle", system: { attributes: { capacity: { cargo: { value: null } } }, draft: { value: [] } } }), null);
+  });
 });
 
-describe("drops from outside (dnd5e 5.3.3 sheet calls, ADR 0004)", () => {
+describe("drops from outside (dnd5e 6.1.2 sheet calls, ADR 0004)", () => {
   afterEach(() => { delete globalThis.CONFIG; });
 
-  it("create through the sheet's _onDropCreateItems(event, items, \"copy\"), or _onDropItemContainer for a container", async () => {
+  it("create through the sheet's _onDropCreateItems(event, items, { behavior: \"copy\" }), or _onDropItemContainer for a container", async () => {
     const { createDroppedItems, sheetUnsupportedTypes } = await import("../scripts/integrations/dnd5e.js");
     const calls = [];
     class CharacterActorSheet {
       static unsupportedItemTypes = new Set(["facility"]);
-      async _onDropCreateItems(event, items, behavior) { calls.push(["create", event, items, behavior]); return items.map((i) => ({ id: `new-${i.id}` })); }
+      async _onDropCreateItems(event, items, options) { calls.push(["create", event, items, options]); return items.map((i) => ({ id: `new-${i.id}` })); }
       async _onDropItemContainer(event, item, container) { calls.push(["container", event, item, container]); return [{ id: `in-${item.id}` }]; }
     }
     const actor = { sheet: new CharacterActorSheet() };
     const event = { type: "drop" };
     const sword = { id: "s" };
     assert.deepEqual(await createDroppedItems(actor, event, [sword]), [{ id: "new-s" }]);
-    assert.deepEqual(calls[0], ["create", event, [sword], "copy"]);
+    assert.deepEqual(calls[0], ["create", event, [sword], { behavior: "copy" }]);
     const bag = { id: "bag" };
     assert.deepEqual(await createDroppedItems(actor, event, [sword], { container: bag }), [{ id: "in-s" }]);
     assert.deepEqual(calls[1], ["container", event, sword, bag]);
-    assert.equal(CharacterActorSheet.prototype._onDropCreateItems.length, 3, "dnd5e's signature: (event, items, behavior)");
+    assert.deepEqual(CharacterActorSheet.prototype._onDropCreateItems.length, 3, "dnd5e's signature: (event, items, options)");
     assert.equal(CharacterActorSheet.prototype._onDropItemContainer.length, 3, "dnd5e's signature: (event, item, container)");
     assert.deepEqual([...sheetUnsupportedTypes(actor)], ["facility"]);
+    // Tidy 5e Quadrone leaves unsupportedItemTypes empty on NPC/Vehicle sheets; mirror dnd5e restrictions.
+    const tidyNpc = { type: "npc", sheet: { constructor: { unsupportedItemTypes: new Set() } } };
+    assert.equal(sheetUnsupportedTypes(tidyNpc).has("class"), true);
+    assert.equal(sheetUnsupportedTypes({ type: "character", sheet: { constructor: { unsupportedItemTypes: new Set() } } }).size, 0);
   });
 
   it("forces copy behavior for a tray and restores the original event even on failure", async () => {

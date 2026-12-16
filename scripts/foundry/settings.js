@@ -14,6 +14,7 @@ import { DEFAULT_ACCENT, DENSITIES, MOTION_LEVELS, THEMES } from "../core/actor-
 const WEB_FONTS_URL = `modules/${MODULE_ID}/styles/theme/fonts.css`;
 
 const refreshInventories = () => Hooks.callAll(REFRESH_HOOK);
+const refreshDrawer = () => Hooks.callAll(REFRESH_HOOK, ["drawer"]);
 const refreshLists = () => Hooks.callAll(REFRESH_HOOK, ["main"]);
 
 /** Add the web-font stylesheet once, without blocking the page. */
@@ -51,14 +52,14 @@ export function registerModuleSettings() {
       type: String,
       choices: Object.fromEntries(THEMES.map(t => [t, t])),
       default: "night",
-      onChange: refreshInventories
+      onChange: refreshDrawer
     });
     game.settings.register(MODULE_ID, "windowAccent", {
       scope: "user",
       config: false,
       type: String,
       default: DEFAULT_ACCENT,
-      onChange: refreshInventories
+      onChange: refreshDrawer
     });
     game.settings.register(MODULE_ID, "windowDensity", {
       scope: "user",
@@ -66,7 +67,7 @@ export function registerModuleSettings() {
       type: String,
       choices: Object.fromEntries(DENSITIES.map(d => [d, d])),
       default: "comfortable",
-      onChange: refreshInventories
+      onChange: refreshDrawer
     });
     game.settings.register(MODULE_ID, "hiddenRailBlocks", {
       scope: "user",
@@ -118,27 +119,15 @@ export function registerModuleSettings() {
       scope: "client",
       config: false,
       type: Boolean,
-      default: true
+      default: true,
+      onChange: refreshDrawer
     });
     game.settings.register(MODULE_ID, "compareOnHover", {
       scope: "user",
       config: false,
       type: Boolean,
-      default: true
-    });
-
-    // 1.x values, read once by the 2.0 migration (ADR 0005) and removed in 2.1.
-    game.settings.register(MODULE_ID, "theme", {
-      scope: "client",
-      config: false,
-      type: String,
-      default: "dark"
-    });
-    game.settings.register(MODULE_ID, "accent", {
-      scope: "client",
-      config: false,
-      type: String,
-      default: "peach"
+      default: true,
+      onChange: refreshDrawer
     });
 
     game.settings.register(MODULE_ID, "showSheetButton", {
@@ -214,7 +203,7 @@ export function registerModuleSettings() {
 /**
  * Register module keybindings (e.g. 'I' key for toggling inventory)
  */
-export function registerModuleKeybindings() {
+function registerModuleKeybindings() {
   game.keybindings.register(MODULE_ID, "openInventory", {
     name: "AIM.keybindings.openInventory.name",
     hint: "AIM.keybindings.openInventory.hint",
@@ -241,7 +230,7 @@ export function registerModuleKeybindings() {
         return true;
       }
 
-      globalThis.ActorInventoryManager?.toggleInventory?.(targetActor);
+      globalThis.ActorInventoryManager?.toggleWindow?.(targetActor);
       return true;
     },
     restricted: false,

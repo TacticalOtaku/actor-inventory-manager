@@ -6,6 +6,16 @@
 // Rows and cards carry one of these; a keyed node keeps its element when its siblings move.
 const keyOf = (node) => (node.nodeType === Node.ELEMENT_NODE && (node.dataset.key || node.dataset.itemId || node.id)) || null;
 
+// Skip keyed elements (shifted/removed elsewhere) and formatting whitespace when lining up unkeyed elements.
+function nextUnkeyed(cursor, next) {
+  for (let node = cursor; node; node = node.nextSibling) {
+    if (keyOf(node)) continue;
+    if (next.nodeType === Node.ELEMENT_NODE && node.nodeType !== Node.ELEMENT_NODE && !node.nodeValue?.trim()) continue;
+    return node.nodeName === next.nodeName ? node : null;
+  }
+  return null;
+}
+
 function syncAttributes(from, to) {
   for (const { name } of [...from.attributes]) if (!to.hasAttribute(name)) from.removeAttribute(name);
   for (const { name, value } of to.attributes) if (from.getAttribute(name) !== value) from.setAttribute(name, value);
@@ -41,7 +51,7 @@ function morphChildren(from, to) {
   let cursor = from.firstChild;
   for (const next of [...to.childNodes]) {
     const key = keyOf(next);
-    const match = key ? keyed.get(key)?.shift() : cursor && !keyOf(cursor) && cursor.nodeName === next.nodeName ? cursor : null;
+    const match = key ? keyed.get(key)?.shift() : nextUnkeyed(cursor, next);
     if (!match) {
       from.insertBefore(next, cursor);
       continue;

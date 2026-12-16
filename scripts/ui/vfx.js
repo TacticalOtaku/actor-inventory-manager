@@ -82,7 +82,7 @@ export function random(seed) {
  * sway [amp, freq], size [px] with grow (curve), aspect (height to width), rot [deg] and spin [deg/s], align (turns the
  * texture's long side along its motion) with stretch, alpha and color (curves).
  */
-export class Particles {
+class Particles {
   constructor(layer, kit, o) {
     Object.assign(this, { layer, kit, o, live: [], free: [], carry: 0 });
   }
@@ -243,7 +243,10 @@ export function load() {
   ]).then(([loaded, filters]) => ({
     tex: (name) => loaded[`${VFX}/${name}.png`] ?? PIXI.Texture.WHITE,
     filters
-  }));
+  })).catch((error) => {
+    textures = null;
+    throw error;
+  });
   return textures;
 }
 
@@ -268,6 +271,9 @@ export function paint(entry) {
   entry.ctx.clearRect(0, 0, width, height);
   entry.ctx.drawImage(renderer.view, 0, 0, w * ratio, h * ratio, 0, 0, width, height);
   if (active.size === 0) {
+    if (renderer.screen.width > Math.max(w * 2, 512) || renderer.screen.height > Math.max(h * 2, 512)) {
+      renderer.resize(Math.max(w, 256), Math.max(h, 256));
+    }
     renderer.filter?.emptyPool?.();
     scheduleIdleRelease();
   }

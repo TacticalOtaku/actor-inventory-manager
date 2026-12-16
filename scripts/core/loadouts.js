@@ -47,7 +47,7 @@ function findActorItem(actor, id) {
  * @param {Object} item
  * @returns {boolean}
  */
-export function isManagedSlotless(item) {
+function isManagedSlotless(item) {
   if (!item || !PHYSICAL_ITEM_TYPES.has(item.type)) return false;
   if (!canItemBeEquipped(item) || item.type === "container") return false;
   const sub = item.system?.type?.value;
@@ -159,9 +159,8 @@ export function removeLoadout(list, id) {
  * @param {Array} loadouts
  * @returns {string|null}
  */
-export function detectActiveLoadoutId(actor, loadouts) {
+export function detectActiveLoadoutId(actor, loadouts, slotMap = getActorEquippedMap(actor)) {
   if (!isSupportedActor(actor)) return null;
-  const slotMap = getActorEquippedMap(actor);
   const slottedIds = new Set([...slotMap.values()].map((item) => item.id));
   const liveSlotless = new Set(
     actorItemsList(actor)

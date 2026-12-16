@@ -4,7 +4,7 @@
 
 import { MODULE_ID } from "../constants.js";
 import { categorizeEffects, changeText, conditionGrid } from "../core/effects.js";
-import { readEffectChanges, readEffects, readStatusEffects } from "../integrations/dnd5e.js";
+import { listStatusEffects, readEffectChanges, readEffects, readStatusEffects } from "../integrations/dnd5e.js";
 import { t, unwrapSecrets } from "./html.js";
 
 const PARTIALS = `modules/${MODULE_ID}/templates/window`;
@@ -20,7 +20,7 @@ const NEW_EFFECT_IMG = "icons/svg/aura.svg";
  * @param {{open: string|null, canFavorite: boolean, tab: boolean, rail: boolean}} state  open: «where:uuid» of the row whose details show
  */
 export async function buildEffectsContext(actor, { open, canFavorite, tab, rail }) {
-  const options = { statusIds: new Set((CONFIG.statusEffects ?? []).map((s) => s.id)), concentrating: CONFIG.specialStatusEffects?.CONCENTRATING };
+  const options = { statusIds: new Set(listStatusEffects().map((s) => s.id)), concentrating: CONFIG.specialStatusEffects?.CONCENTRATING };
   const groups = categorizeEffects(readEffects(actor, { isGM: game.user.isGM }), options);
   const openUuid = open?.split(":").slice(1).join(":");
   const visible = open?.startsWith("rail:") ? rail : tab;
@@ -86,7 +86,7 @@ export function effectMenuEntries(actor, effect, { concentration }) {
       icon: `<i class="fa-light ${effect.disabled ? "fa-check" : "fa-xmark"}"></i>`,
       condition: () => owner && !concentration && !effect.isSuppressed, callback: () => effect.update({ disabled: !effect.disabled })
     },
-    { name: "DND5E.ConcentrationBreak", icon: '<i class="fa-light fa-eye-slash"></i>', condition: () => owner && concentration, callback: () => actor.endConcentration(effect) }
+    { name: "DND5E.CONCENTRATION.Action.Break.Full", icon: '<i class="fa-light fa-eye-slash"></i>', condition: () => owner && concentration, callback: () => actor.endConcentration(effect) }
   ];
   if (actor.type === "character" && "favorites" in actor.system) {
     const id = effect.getRelativeUUID(actor);

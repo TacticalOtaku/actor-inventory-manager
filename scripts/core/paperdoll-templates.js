@@ -2,11 +2,13 @@
 // Actor Inventory Manager - Paperdoll Templates System
 // ─────────────────────────────────────────────────────────
 
-import { FIGURES, FLAGS, MODULE_ID, SLOTS, TEMPLATE_PRESETS } from "../constants.js";
+import { FIGURES, FLAGS, MODULE_ID, SLOTS, TEMPLATE_PRESETS, isReservedTemplateId } from "../constants.js";
 import { getPaperdollRuntime } from "./paperdoll-runtime.js";
 import { isSupportedActor } from "./actor-scope.js";
 import { SLOT_ZONES } from "./paperdoll-layout.js";
 import { presetIdFor } from "./preset-editor.js";
+
+export { isReservedTemplateId };
 
 /**
  * Built-in Preset: D&D 2024 Rules (Default)
@@ -159,7 +161,7 @@ export const DND_2024_TEMPLATE = {
 /**
  * Built-in Preset: D&D 2014 Rules
  */
-export const DND_2014_TEMPLATE = {
+const DND_2014_TEMPLATE = {
   id: TEMPLATE_PRESETS.DND_2014,
   figure: "human",
   nameKey: "AIM.templates.dnd2014.name",
@@ -316,33 +318,33 @@ function preset(id, figure, slots) {
   return { id, figure, nameKey: `AIM.templates.${id}.name`, descKey: `AIM.templates.${id}.desc`, isPreset: true, attunementMax: 0, slots };
 }
 
-export const BEAST_TEMPLATE = preset(TEMPLATE_PRESETS.BEAST, "beast", [
+const BEAST_TEMPLATE = preset(TEMPLATE_PRESETS.BEAST, "beast", [
   gearSlot("collar", "fa-light fa-circle-dot", ["collar", "ошейник"], ["equipment", "loot"], 10),
   gearSlot("saddle", "fa-light fa-horse-saddle", ["saddle", "седл"], ["equipment", "loot"], 20),
   gearSlot("barding", "fa-light fa-shield-halved", ["barding", "armor", "попон"], ["equipment"], 30, { isArmor: true })
 ]);
-export const WAGON_TEMPLATE = preset(TEMPLATE_PRESETS.WAGON, "wagon", []);
-export const WAGON_TACK_TEMPLATE = preset(TEMPLATE_PRESETS.WAGON_TACK, "wagon", [
+const WAGON_TEMPLATE = preset(TEMPLATE_PRESETS.WAGON, "wagon", []);
+const WAGON_TACK_TEMPLATE = preset(TEMPLATE_PRESETS.WAGON_TACK, "wagon", [
   gearSlot("harness", "fa-light fa-link", ["harness", "yoke", "упряж", "хомут"], ["equipment", "loot"], 10),
   gearSlot("mount", "fa-light fa-crosshairs", ["siege", "ballista", "catapult", "weapon", "орудие", "баллист"], ["weapon", "equipment"], 20),
   gearSlot("lantern", "fa-light fa-lantern", ["lantern", "lamp", "фонар", "лампа"], ["equipment", "loot", "consumable"], 30),
   gearSlot("banner", "fa-light fa-flag", ["banner", "flag", "standard", "знам", "флаг"], ["equipment", "loot"], 40)
 ]);
-export const SHIP_TEMPLATE = preset(TEMPLATE_PRESETS.SHIP, "ship", []);
-export const SHIP_PORTS_TEMPLATE = preset(TEMPLATE_PRESETS.SHIP_PORTS, "ship", [
+const SHIP_TEMPLATE = preset(TEMPLATE_PRESETS.SHIP, "ship", []);
+const SHIP_PORTS_TEMPLATE = preset(TEMPLATE_PRESETS.SHIP_PORTS, "ship", [
   gearSlot("figurehead", "fa-light fa-chess-knight", ["figurehead", "носов"], ["equipment", "loot"], 10),
   gearSlot("cannon", "fa-light fa-bomb", ["cannon", "ballista", "catapult", "siege", "weapon", "пушк", "баллист"], ["weapon", "equipment"], 20),
   gearSlot("sail", "fa-light fa-sailboat", ["sail", "парус"], ["equipment", "loot"], 30)
 ]);
-export const AIRSHIP_TEMPLATE = preset(TEMPLATE_PRESETS.AIRSHIP, "airship", []);
-export const AIRSHIP_RIG_TEMPLATE = preset(TEMPLATE_PRESETS.AIRSHIP_RIG, "airship", [
+const AIRSHIP_TEMPLATE = preset(TEMPLATE_PRESETS.AIRSHIP, "airship", []);
+const AIRSHIP_RIG_TEMPLATE = preset(TEMPLATE_PRESETS.AIRSHIP_RIG, "airship", [
   gearSlot("envelope", "fa-light fa-cloud", ["envelope", "balloon", "оболочк", "баллон"], ["equipment", "loot"], 10),
   gearSlot("gondola", "fa-light fa-basket-shopping", ["gondola", "basket", "гондол", "корзин"], ["equipment", "loot", "container"], 20)
 ]);
 
 const COLUMNS = ["left", "center", "right"];
 
-export const PRESET_TEMPLATES = {
+const PRESET_TEMPLATES = {
   [TEMPLATE_PRESETS.DND_2024]: DND_2024_TEMPLATE,
   [TEMPLATE_PRESETS.DND_2014]: DND_2014_TEMPLATE,
   [TEMPLATE_PRESETS.BEAST]: BEAST_TEMPLATE,
@@ -372,7 +374,7 @@ export function defaultPresetFor(actorType, vehicleType) {
  * Get all world custom templates saved in game settings
  * @returns {Record<string, Object>}
  */
-export function getWorldCustomTemplates() {
+function getWorldCustomTemplates() {
   try {
     return getPaperdollRuntime().getCustomTemplates() ?? {};
   } catch {
@@ -434,8 +436,7 @@ export function getActorPaperdollTemplate(actor) {
 
   const flags = actor.flags?.[MODULE_ID] ?? {};
 
-  // 1. Per-actor template stored directly on the actor. 1.9 named it "custom"; once the 2.0 migration made it a world
-  // preset and linked that, the kept flag (ADR 0005) is only a backup.
+  // 1. Per-actor custom template stored directly on the actor.
   const customTemplateData = flags[FLAGS.CUSTOM_TEMPLATE];
   const linked = flags[FLAGS.TEMPLATE_ID];
   // A preset without slots (a vehicle's figure) is still the actor's own.
@@ -562,20 +563,7 @@ export async function setActorPaperdollTemplate(actor, templateId, customTemplat
   runtime.logInfo("Actor paperdoll template updated", { actorId: actor.id, templateId });
 }
 
-/**
- * Is this id reserved by a built-in preset (or the per-actor "custom" marker)?
- * @param {string} templateId
- * @returns {boolean}
- */
-export function isReservedTemplateId(templateId) {
-  return Boolean(PRESET_TEMPLATES[templateId]) || templateId === "custom";
-}
-
-/**
- * Validate and normalise template data coming from the editor or an import.
- * @param {Object} data
- * @returns {Object}
- */
+/** Validate and normalise template data coming from the editor or an import. */
 export function normalizeTemplateData(data) {
   const runtime = getPaperdollRuntime();
   const fail = (key, fallback, info = {}) => {

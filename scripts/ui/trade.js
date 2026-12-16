@@ -31,7 +31,7 @@ function shownSession(actor, dismissed) {
 }
 
 /** Owners see the button; the GM only while this actor has an active trade; observers never. */
-export function tradeButtonState(actor, { canEdit, seen }) {
+function tradeButtonState(actor, { canEdit, seen }) {
   if (!isTradeActor(actor) || !canEdit) return null;
   const session = sessionFor(actor.id);
   if (game.user.isGM && !session) return null;

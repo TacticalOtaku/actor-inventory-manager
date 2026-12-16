@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
-import { automationOnly, usableActivities } from "../scripts/integrations/midi-qol.js";
+import { automationOnly, resolveUsableActivities, usableActivities } from "../scripts/integrations/midi-qol.js";
 
-afterEach(() => { delete globalThis.game; });
+afterEach(() => { delete globalThis.game; delete globalThis.Hooks; });
 
 const item = { system: { activities: [
   { id: "use", canUse: true },
@@ -28,5 +28,20 @@ describe("activities offered to the player", () => {
     assert.deepEqual([automationOnly(auto), automationOnly(item.system.activities[0]), automationOnly(null)], [true, false, false]);
     globalThis.game = { modules: new Map() };
     assert.equal(automationOnly(auto), false);
+  });
+
+  it("awaits midi-qol.itemUseActivitySelect listeners when resolving activities asynchronously", async () => {
+    globalThis.game = { modules: new Map([["midi-qol", { active: true }]]) };
+    globalThis.Hooks = {
+      events: {
+        "midi-qol.itemUseActivitySelect": [{
+          fn: async ({ activities }) => {
+            await Promise.resolve();
+            activities.splice(0, activities.length);
+          }
+        }]
+      }
+    };
+    assert.deepEqual(await resolveUsableActivities(item), []);
   });
 });

@@ -16,6 +16,9 @@ test("player-owned NPCs remain supported while GM NPCs and groups are excluded",
   assert.equal(isSupportedActor({ type: "npc", hasPlayerOwner: true }), true);
   assert.equal(isSupportedActor({ type: "npc", hasPlayerOwner: false }), false);
   assert.equal(isSupportedActor({ type: "group" }), false);
+  assert.equal(isSupportedActor({ type: "encounter" }), false);
+  assert.equal(isSupportedActor({ type: "faction" }), false);
+  assert.equal(isSupportedActor({ type: "customGroup", system: { isGroup: true } }), false);
   assert.equal(isTradeActor({ type: "character", hasPlayerOwner: true, isToken: true }), false);
 });
 test("public item mutations and template assignment leave GM NPCs untouched", async () => {

@@ -56,7 +56,6 @@
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
-  --r-xl: 20px;
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -79,7 +78,6 @@
   /* motion */
   --ease-snap: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --d-fast: 140ms;
   --d-base: 240ms;
   --d-slow: 420ms;

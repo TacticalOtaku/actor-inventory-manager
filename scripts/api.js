@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────
 
 import { ENFORCEMENT_MODES, FLAGS, SLOTS } from "./constants.js";
-import { equipmentRuleEngine, findEquipSlot, getActorEquippedMap, isOffHandLockedBy2H } from "./core/equipment-rules.js";
+import { equipmentRuleEngine, getActorEquippedMap, isOffHandLockedBy2H } from "./core/equipment-rules.js";
 import { findCompareTargets } from "./core/item-compare.js";
 import {
   classifyItem,
@@ -46,8 +46,6 @@ import { openPresetEditor } from "./ui/preset-editor.js";
 export function createPublicApi() {
   return Object.freeze({
     // Windows & editor
-    openInventory: openActorWindow,
-    toggleInventory: toggleActorWindow,
     openWindow: openActorWindow,
     toggleWindow: toggleActorWindow,
     openEditor: openPresetEditor,
@@ -68,8 +66,6 @@ export function createPublicApi() {
     isOffHandLockedBy2H,
     classifyItem,
     getValidSlotsForItem,
-    // Same rule-checked choice as clicking Equip; the old name stays for API callers.
-    findBestSlotForEquipping: findEquipSlot,
     getItemAssignedSlot,
     isItemCompatibleWithSlot,
     isTwoHandedWeapon,

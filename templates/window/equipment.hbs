@@ -1,5 +1,5 @@
 <div class="aim-equipment">
-  {{#if tradeLock}}<div class="aim-trade-lock" role="status"><i class="fa-light fa-lock"></i>{{localize "AIM.trade.panel.lock"}}</div>{{/if}}
+  {{#if tradeLock}}<div class="aim-trade-lock" data-key="trade-lock" role="status"><i class="fa-light fa-lock"></i>{{localize "AIM.trade.panel.lock"}}</div>{{/if}}
   <div class="aim-toolbar" data-key="toolbar">
     <label class="aim-search"><i class="fa-light fa-magnifying-glass"></i><input type="search" aria-keyshortcuts="/" name="inventorySearch" value="{{inv.query}}" placeholder="{{localize "AIM.window.inv.search"}}" autocomplete="off" spellcheck="false" aria-label="{{localize "AIM.window.inv.search"}}"></label>
     <select class="aim-sort" name="inventorySort" aria-label="{{localize "AIM.window.inv.sort"}}">
@@ -18,7 +18,7 @@
   </div>
   {{> "modules/actor-inventory-manager/templates/window/list-results.hbs" inv}}
 
-  <div class="aim-purse">
+  <div class="aim-purse" data-key="purse">
     <div class="aim-coins" role="group" aria-label="{{localize "AIM.window.inv.coins"}}">
       {{#each inv.coins}}
       {{#if editing}}
@@ -38,7 +38,7 @@
     {{/if}}
   </div>
 
-  <div class="aim-equip {{#unless doll.hidden}}{{#if doll.banner}}has-banner{{else}}has-doll{{/if}}{{/unless}}">
+  <div class="aim-equip {{#unless doll.hidden}}{{#if doll.banner}}has-banner{{else}}has-doll{{/if}}{{/unless}}" data-key="equip">
   {{#unless doll.hidden}}{{> "modules/actor-inventory-manager/templates/window/doll.hbs"}}{{/unless}}
   <div class="aim-inventory">
     {{#if inv.containers.length}}

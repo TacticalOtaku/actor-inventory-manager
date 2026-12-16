@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────
 
 /** dnd5e's effect categories in the order the tab shows them; empty ones hide. */
-export const EFFECT_CATEGORIES = ["temporary", "passive", "inactive", "suppressed"];
+const EFFECT_CATEGORIES = ["temporary", "passive", "inactive", "suppressed"];
 
 /**
  * Concentration (× ends it), a condition (× removes it: toggleStatusEffect deletes only an effect on the actor that

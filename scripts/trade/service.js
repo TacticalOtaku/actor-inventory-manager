@@ -5,7 +5,7 @@ import { TRADE_STATE, activeGM, isTradeLocked, processTradeRequest, sessionFor }
 import { LOG } from "../foundry/logger.js";
 
 // Compatibility exports: callers keep the existing request/query surface.
-export { TRADE_STATE, activeGM, authorizedSide, cancelOpenTrades, isTradeLocked, processTradeRequest, sessionFor, tradeState } from "./commands.js";
+export { TRADE_STATE, activeGM, authorizedSide, isTradeLocked, processTradeRequest, sessionFor, tradeState } from "./commands.js";
 export const TRADE_HOOK = `${MODULE_ID}.tradeState`;
 const REQUEST_FLAG = "tradeRequest";
 let registered = false;

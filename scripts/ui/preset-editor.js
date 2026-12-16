@@ -20,7 +20,7 @@ import {
 } from "../core/paperdoll-templates.js";
 import { addSlot, moveSlot, presetIdFor, removeSlot, sameAsPreset, workingFrom } from "../core/preset-editor.js";
 import { escapeHTML, t } from "./html.js";
-import { stampTheme } from "./theme-root.js";
+import { observeBodyTheme, stampTheme } from "./theme-root.js";
 import { FIGURE_VIEW } from "./doll.js";
 import { LOG } from "../foundry/logger.js";
 
@@ -158,8 +158,7 @@ export class PresetEditor extends EditorBase {
     this.element.addEventListener("click", (event) => this.#onSlotFocusOrClick(event));
     this._refreshHook = Hooks.on(REFRESH_HOOK, () => stampTheme(this.element));
     // «Авто» follows Foundry's colour scheme, as the actor window does.
-    this._bodyObserver = new MutationObserver(() => this.element && stampTheme(this.element));
-    this._bodyObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    this._bodyObserver = observeBodyTheme(() => this.element && stampTheme(this.element));
   }
 
   _onClose(options) {

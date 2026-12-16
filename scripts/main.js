@@ -6,13 +6,13 @@ import { createPublicApi } from "./api.js";
 import { MODULE_ID, REFRESH_HOOK } from "./constants.js";
 import { registerEnforcementHooks } from "./foundry/enforcement-hooks.js";
 import { LOG } from "./foundry/logger.js";
-import { migrateLook, registerMigrationSettings, runMigration } from "./foundry/migration.js";
 import { registerFoundryPaperdollRuntime } from "./foundry/paperdoll-runtime.js";
 import { registerModuleSettings } from "./foundry/settings.js";
 import { registerSheetInjectionHooks } from "./foundry/sheet-injection.js";
 import { isWeightyContainersActive } from "./integrations/weighty-containers.js";
 import { SC_MODULE_ID, invalidateRarityColorCache } from "./integrations/sc-rarity-colors.js";
 import { registerTradeService, registerTradeSettings } from "./trade/service.js";
+import { openActorWindow } from "./ui/actor-window.js";
 
 /**
  * Rarity colours are memoized; drop them and redraw open windows whenever
@@ -37,16 +37,13 @@ registerModuleSettings();
 
 Hooks.once("init", () => {
   registerTradeSettings();
-  registerMigrationSettings();
+  // Register before DAE's setup/ready preUpdateItem hook so vetoed updates never queue effect changes in DAE.
+  registerEnforcementHooks();
 });
 
 Hooks.once("ready", () => {
-  // The 1.9 → 2.0 migration (ADR 0005): the GM moves the world's data, every client its own look.
-  runMigration().catch((error) => LOG.error("Migration to 2.0 failed", error));
-  migrateLook().catch((error) => LOG.error("Moving the 1.9 theme and accent failed", error));
   registerTradeService();
-  registerEnforcementHooks();
-  registerSheetInjectionHooks();
+  registerSheetInjectionHooks({ openWindow: openActorWindow });
   watchRarityColourSettings();
 
   // Create and expose frozen Public API
@@ -67,7 +64,7 @@ Hooks.once("ready", () => {
   Hooks.callAll(`${MODULE_ID}.ready`, api);
 
   LOG.info("Actor Inventory Manager ready", {
-    version: module?.version ?? "1.0.0",
+    version: module?.version ?? "3.0.0",
     foundryVersion: game.version,
     system: game.system?.id,
     systemVersion: game.system?.version,

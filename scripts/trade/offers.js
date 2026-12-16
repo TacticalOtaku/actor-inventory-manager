@@ -58,9 +58,6 @@ export function confirmOffer(session, side, revision) {
 
 export async function validateStoredOffer(actor, offer, signature) {
   const current = await normalizeOffer(actor, offer, signature);
-  // Offers saved before 2.0.6 hold the item's JSON instead of its digest.
-  const stored = offer.items.map(({ fingerprint }) =>
-    String(fingerprint).startsWith("{") ? itemFingerprint(JSON.parse(fingerprint)) : fingerprint);
-  if (current.items.some((item, i) => item.fingerprint !== stored[i])) throw tradeError("changed");
+  if (current.items.some((item, i) => item.fingerprint !== offer.items[i]?.fingerprint)) throw tradeError("changed");
   return current;
 }

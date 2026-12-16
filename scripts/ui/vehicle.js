@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────
 
 import { cargoMeter, seats, weightText } from "../core/vehicle.js";
-import { readVehicle } from "../integrations/dnd5e.js";
+import { readVehicle, readVehicleCargoCapacity } from "../integrations/dnd5e.js";
 import { t } from "./html.js";
 
 // shortcut: free places draw at most this many placeholders; a galleon's hundred deckhands show as a count instead.
@@ -30,10 +30,11 @@ function group(id, part) {
 }
 
 /** What the rail shows of a vehicle: its stats, the cargo meter, the crew groups and rows without an actor. */
-export function buildVehicleRail(actor) {
+export async function buildVehicleRail(actor) {
   const vehicle = readVehicle(actor);
   if (!vehicle) return null;
-  const meter = cargoMeter(vehicle.cargo.load, vehicle.cargo.capacity);
+  const capacity = vehicle.cargo.capacity ?? await readVehicleCargoCapacity(actor, vehicle);
+  const meter = cargoMeter(vehicle.cargo.load, capacity);
   const groups = [group("crew", vehicle.crew), group("passengers", vehicle.passengers)];
   // Draft animals pull a land vehicle; the others have none.
   if (vehicle.type === "land" || vehicle.draft.uuids.length) groups.push(group("draft", vehicle.draft));
@@ -42,8 +43,7 @@ export function buildVehicleRail(actor) {
     mt: vehicle.mt ?? "—",
     speed: vehicle.speed,
     cargo: { ...meter, unit: vehicle.cargo.unit, valueText: weightText(meter.value), maxText: weightText(meter.max), share: meter.share.toFixed(4) },
-    crew: groups,
-    legacy: vehicle.legacy.map((row) => ({ ...row, kindLabel: t(`AIM.window.crew.${row.kind}`) }))
+    crew: groups
   };
 }
 

@@ -125,15 +125,6 @@
       "ring2": "Ring 2",
       "mainHand": "Main Hand",
       "offHand": "Off Hand",
-      "attunement1": "Attunement 1",
-      "attunement2": "Attunement 2",
-      "attunement3": "Attunement 3",
-      "quick1": "Quick 1",
-      "quick2": "Quick 2",
-      "quick3": "Quick 3",
-      "quick4": "Quick 4",
-      "lockedBy2H": "Occupied by Two-Handed Weapon",
-      "twoHandedShort": "2H",
       "collar": "Collar",
       "saddle": "Saddle",
       "barding": "Barding",
@@ -239,8 +230,7 @@
         "noSlots": "The template has no slot list.",
         "slotMissingId": "Slot #{index} has no id.",
         "duplicateSlot": "Slot id '{id}' is used more than once.",
-        "invalidJSON": "The text is not valid JSON.",
-        "slotInvalidId": "Enter a slot ID using letters, numbers, underscores or hyphens."
+        "invalidJSON": "The text is not valid JSON."
       }
     },
     "spells": {
@@ -845,7 +835,6 @@
         "passengers": "Passengers",
         "draft": "Draft animals",
         "unknown": "Unknown",
-        "noActor": "Without an actor",
         "count": "{count}/{max}",
         "free": "{n} free",
         "open": "Open {name}"
@@ -889,17 +878,6 @@
       "damageType": "Damage type",
       "damageTypeAdded": "Damage type of the world or a module",
       "equippedIn": "Equipped · {slot}"
-    },
-    "migration": {
-      "ownDoll": "Own doll: {name}",
-      "tradeCancelled": "The trade was cancelled by the module update.",
-      "renamed": "<b>AIM: Actor Window</b> — the new name of Actor Inventory Manager & Paperdoll.",
-      "report": "Moved {actors} actors, {items} items, {presets} presets; trades cancelled: {trades}; failures: {failures} — see the console.",
-      "retry": {
-        "name": "Migration to 2.0",
-        "label": "Run the migration again",
-        "hint": "Moves the world's 1.9 dolls and presets once more. Quick slots and open trades move only until the migration has finished once. Safe to repeat."
-      }
     }
   }
 }

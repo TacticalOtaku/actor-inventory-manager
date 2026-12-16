@@ -6,13 +6,13 @@ import { convertWeight, getSystemWeightUnit, num } from "../../core/weight-calcu
 import { getDnd5eConfig, localizeOr, unitAbbreviation } from "./common.js";
 
 /**
- * A vehicle's type (land, water, air, space). dnd5e 5.3.3 keeps it in `details.type`; older data had `vehicleType`.
+ * A vehicle's type (land, water, air, space) in `details.type`.
  * @param {Object} actor
  * @returns {string|null}
  */
 export function readVehicleType(actor) {
   if (actor?.type !== "vehicle") return null;
-  return actor.system?.details?.type ?? actor.system?.vehicleType ?? null;
+  return actor.system?.details?.type ?? null;
 }
 
 /**
@@ -59,7 +59,6 @@ export function readVehicle(actor) {
   const capUnit = capacity.units || "tn";
   const loadRaw = num(attributes.encumbrance?.value, 0);
   const group = (part) => ({ max: num(part?.max, 0) || null, uuids: [...(part?.value ?? [])].filter(Boolean) });
-  const legacy = (kind) => [...(system.cargo?.[kind] ?? [])].filter((row) => row?.name).map((row) => ({ kind, name: row.name, quantity: num(row.quantity, 1) }));
   const abbreviation = config.travelUnits?.[units]?.abbreviationHour;
   return {
     type,
@@ -78,7 +77,23 @@ export function readVehicle(actor) {
     },
     crew: group(system.crew),
     passengers: group(system.passengers),
-    draft: group(system.draft),
-    legacy: [...legacy("crew"), ...legacy("passengers")]
+    draft: group(system.draft)
   };
+}
+
+/**
+ * Resolve explicit vehicle cargo capacity or, in dnd5e 6.x when unset, compute async draft capacity.
+ * @param {Object} actor
+ * @param {ReturnType<typeof readVehicle>} [vehicle]
+ * @returns {Promise<number|null>}
+ */
+export async function readVehicleCargoCapacity(actor, vehicle = readVehicle(actor)) {
+  if (!vehicle) return null;
+  if (vehicle.cargo.capacity !== null) return vehicle.cargo.capacity;
+  if (!vehicle.draft.uuids.length || typeof actor?.system?.getEncumbrance !== "function") return null;
+  const encumbrance = await actor.system.getEncumbrance();
+  const max = Number(encumbrance?.max);
+  if (!Number.isFinite(max) || max <= 0) return null;
+  const capUnit = actor?.system?.attributes?.capacity?.cargo?.units || "tn";
+  return convertWeight(max, getSystemWeightUnit(), capUnit);
 }

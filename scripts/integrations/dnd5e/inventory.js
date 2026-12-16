@@ -9,16 +9,24 @@ import { LOG } from "../../foundry/logger.js";
 import { getItemRarityVisuals } from "../sc-rarity-colors.js";
 import { concealsDetails, getDnd5eConfig, localizeOr, rarityLabel, unitAbbreviation } from "./common.js";
 
+const primaryRarity = (system) => system?.rarity ?? (system?.rarities?.size ? [...system.rarities][0] : "");
+
+/** Localized property tags shown for an item when details are visible to the viewer. */
+export function readItemTags(item, config = getDnd5eConfig()) {
+  if (!item || concealsDetails(item)) return [];
+  return [...(item.system?.properties ?? [])].map((key) => config.itemProperties?.[key]?.label ?? key);
+}
+
 /**
  * The physical items the actor window lists. dnd5e 5.3.3 shapes: `price` is {value, denomination} per unit and
  * CONFIG.DND5E.currencies[denomination].conversion is coins per gold piece; charges are `uses.max` and `uses.spent`
  * (`uses.value` is derived); `container` is the id of the holding container; a container's own weight ignores quantity.
  * An unidentified item's price, rarity, properties and charges stay unknown to players (`concealsDetails`).
  * @param {Object} actor
+ * @param {{unit?: string}} [options]
  */
-export function readInventory(actor) {
+export function readInventory(actor, { unit = getSystemWeightUnit() } = {}) {
   const config = getDnd5eConfig();
-  const unit = getSystemWeightUnit();
   const entries = [];
   for (const item of actor?.items ?? []) {
     if (!PHYSICAL_ITEM_TYPES.has(item.type)) continue;
@@ -38,7 +46,7 @@ export function readInventory(actor) {
       container: system.container ?? null,
       weight: getItemWeightInUnit(item, unit),
       price: concealed ? 0 : num(system.price?.value, 0) / conversion,
-      rarity: concealed ? "" : system.rarity ?? "",
+      rarity: concealed ? "" : primaryRarity(system),
       quantity,
       sort: num(item.sort, 0),
       equipped: Boolean(system.equipped),
@@ -47,7 +55,7 @@ export function readInventory(actor) {
       attuned: attunement === "attuned",
       charges: max > 0 && !concealed ? { value: Math.max(0, max - spent), max, spent, autoDestroy: Boolean(system.uses?.autoDestroy) } : null,
       identified: system.identified !== false,
-      tags: concealed ? [] : [...(system.properties ?? [])].map((key) => config.itemProperties?.[key]?.label ?? key)
+      tags: readItemTags(item, config)
     });
   }
   return entries;
@@ -89,7 +97,7 @@ export function formatItemForDisplay(item) {
 
   const system = item.system ?? {};
   const concealed = concealsDetails(item);
-  const rarity = concealed ? "common" : (system.rarity ?? "common").toLowerCase();
+  const rarity = concealed ? "common" : (primaryRarity(system) || "common").toLowerCase();
   const rarityVisuals = getItemRarityVisuals(rarity);
   const rarityColor = rarityVisuals.color;
   const hasGlow = rarityVisuals.hasGlow;
@@ -149,7 +157,7 @@ export function droppedItemContainer(actor, container) {
 
 /** Receipt identity only: dnd5e itself still decides whether and how to stack a consumable. */
 export function matchesDroppedStack(stack, dropped, container = null) {
-  const sourceId = (item) => item._stats?.compendiumSource ?? item.flags?.core?.sourceId;
+  const sourceId = (item) => item._stats?.compendiumSource;
   return dropped.type === "consumable" && Boolean(sourceId(dropped))
     && sourceId(stack) === sourceId(dropped) && stack.name === dropped.name
     && (stack.system?.container ?? null) === (container?.id ?? null);
@@ -181,7 +189,7 @@ export async function createDroppedItems(actor, event, items, { container = null
       else delete event._behavior;
     }
   }
-  if (typeof sheet?._onDropCreateItems === "function") return [await sheet._onDropCreateItems(event, items, "copy")].flat().filter(Boolean);
+  if (typeof sheet?._onDropCreateItems === "function") return [await sheet._onDropCreateItems(event, items, { behavior: "copy" })].flat().filter(Boolean);
   LOG.info(`${sheet?.constructor?.name ?? "The actor's sheet"} has no _onDropCreateItems: dnd5e's drop rules (data reset, consumable stacking, advancement, NPC gear) are skipped`);
   const Item5e = CONFIG.Item.documentClass;
   const toCreate = await Item5e.createWithContents(items, container ? { container } : {});
@@ -204,5 +212,12 @@ export async function createDroppedSpell(actor, event, spell) {
   return [await CONFIG.Item.documentClass.create(data, { parent: actor })].filter(Boolean);
 }
 
-/** The item types the actor's sheet does not take (dnd5e 5.3.3: `unsupportedItemTypes` on the sheet class). */
-export const sheetUnsupportedTypes = (actor) => actor?.sheet?.constructor?.unsupportedItemTypes ?? new Set();
+const NON_CHARACTER_UNSUPPORTED = new Set(["background", "class", "facility", "race", "spell", "subclass"]);
+
+/** The item types the actor's sheet refuses; fills in dnd5e's NPC/Vehicle exclusions when a sheet leaves the Set empty (Tidy 5e Quadrone). */
+export function sheetUnsupportedTypes(actor) {
+  const sheetTypes = actor?.sheet?.constructor?.unsupportedItemTypes;
+  if (sheetTypes?.size) return sheetTypes;
+  if (actor?.type === "npc" || actor?.type === "vehicle") return NON_CHARACTER_UNSUPPORTED;
+  return sheetTypes ?? new Set();
+}

@@ -254,8 +254,6 @@ button.aim-crew-face:hover { border-color: var(--accent-line); transform: transl
 .aim-crew-face.is-unknown { color: var(--text-3); }
 .aim-crew-face.is-free { padding: 0; border: 0; background: transparent; }
 .aim-crew-face.is-free .aim-crew-av { border-style: dashed; background: transparent; }
-.aim-crew-row { display: flex; justify-content: space-between; gap: var(--s2); font-size: 12px; color: var(--text); }
-.aim-crew-row small { color: var(--text-3); }
 
 @media (pointer: coarse) {
   .aim-die { width: 24px; height: 24px; }

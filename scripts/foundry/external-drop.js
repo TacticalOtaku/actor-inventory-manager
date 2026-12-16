@@ -133,8 +133,16 @@ async function receive(actor, item, prepared, container) {
 
 /** Items already included in a dropped container are created and removed with that container. */
 function roots(items) {
+  const containersByParent = new Map();
+  for (const entry of items) {
+    if (entry.type !== "container") continue;
+    let set = containersByParent.get(entry.parent);
+    if (!set) containersByParent.set(entry.parent, (set = new Set()));
+    set.add(entry.id);
+  }
   return items.filter((item) => {
-    const included = new Set(items.filter((entry) => entry.parent === item.parent && entry.type === "container").map((entry) => entry.id));
+    const included = containersByParent.get(item.parent);
+    if (!included?.size) return true;
     const seen = new Set([item.id]);
     let parent = item.system?.container;
     while (parent && !seen.has(parent)) {

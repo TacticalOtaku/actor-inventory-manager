@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────
 
 /** Slots beside the figure; the rest overflow into the grid under it. */
-export const SLOTS_BESIDE_FIGURE = 12;
+const SLOTS_BESIDE_FIGURE = 12;
 /** Sockets that fit under the figure between the bottom slots; more move to their own strip. */
 const SOCKETS_UNDER_FIGURE = 3;
 /** The strip lays sockets out in rows of at most five. */

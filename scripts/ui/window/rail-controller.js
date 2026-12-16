@@ -283,8 +283,20 @@ export class RailController {
     this.app.render({ parts: ["main"] });
     const sheet = this.app.actor.sheet;
     await renderVanillaActorSheet(sheet, { force: true });
-    // Another sheet (Tidy or a third-party one) may not have that tab; then it simply opens.
-    if (sheet.constructor.TABS?.some?.((entry) => entry.tab === tab)) sheet.changeTab(tab, "primary");
+    // Another sheet (Tidy or an ApplicationV2 third-party sheet) may define TABS as an array or an object of groups.
+    const tabs = sheet.constructor?.TABS;
+    let group = null;
+    if (Array.isArray(tabs)) {
+      if (tabs.some((entry) => entry.tab === tab || entry.id === tab)) group = "primary";
+    } else if (tabs && typeof tabs === "object") {
+      for (const [name, cfg] of Object.entries(tabs)) {
+        if (cfg?.tabs?.some?.((entry) => entry.id === tab || entry.tab === tab)) {
+          group = name;
+          break;
+        }
+      }
+    }
+    if (group && typeof sheet.changeTab === "function") sheet.changeTab(tab, group);
   }
 
   async revertForm() {

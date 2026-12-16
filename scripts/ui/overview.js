@@ -65,7 +65,7 @@ export async function buildBiographyContext(actor) {
 function dialogFor(actor, { kind, trait, type, key }) {
   const apps = dnd5e.applications.actor;
   const Cls = { skills: apps.SkillsConfig, tools: apps.ToolsConfig, damages: apps.DamagesConfig, traits: apps.TraitsConfig,
-    senses: dnd5e.applications.shared?.MovementSensesConfig ?? apps.MovementSensesConfig, languages: apps.LanguagesConfig,
+    senses: dnd5e.applications.shared?.MovementSensesConfig, languages: apps.LanguagesConfig,
     weapons: apps.WeaponsConfig, ability: apps.AbilityConfig }[kind];
   if (!Cls) return null;
   return new Cls({ document: actor, ...(trait && { trait }), ...(type && { type }), ...(key && { key }) });

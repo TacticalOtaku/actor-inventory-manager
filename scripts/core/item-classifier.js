@@ -75,7 +75,7 @@ export function canItemBeEquipped(item) {
 /**
  * Does the item's `system.properties` set contain the key?
  */
-export function hasItemProperty(item, propKey) {
+function hasItemProperty(item, propKey) {
   return Boolean(item?.system?.properties?.has?.(propKey));
 }
 
@@ -200,7 +200,7 @@ export function classifyItem(item) {
  * @param {string} classification
  * @returns {boolean}
  */
-export function isGenericClassification(classification) {
+function isGenericClassification(classification) {
   return !SPECIFIC_CLASSIFICATIONS.has(classification);
 }
 
@@ -229,13 +229,13 @@ function slotAccepts(slot, tag) {
  * @param {Object} item
  * @returns {boolean}
  */
-export function slotAllowsItemType(slot, item) {
+function slotAllowsItemType(slot, item) {
   if (!Array.isArray(slot?.itemTypes) || slot.itemTypes.length === 0) return true;
   return slot.itemTypes.includes(item?.type);
 }
 
 /** Is this the body-armor slot? */
-export function isArmorSlot(slot) {
+function isArmorSlot(slot) {
   if (!slot) return false;
   const words = slotIdWords(slot);
   return Boolean(
@@ -248,7 +248,7 @@ export function isArmorSlot(slot) {
 }
 
 /** Does this slot hold something in a hand (weapon, shield, focus)? */
-export function isHandHoldSlot(slot) {
+function isHandHoldSlot(slot) {
   if (!slot) return false;
   return Boolean(
     String(slot.category ?? "").toLowerCase() === "hand" ||
@@ -260,7 +260,7 @@ export function isHandHoldSlot(slot) {
 }
 
 /** Can a shield go into this slot? */
-export function isShieldSlot(slot) {
+function isShieldSlot(slot) {
   if (!slot) return false;
   return Boolean(isHandHoldSlot(slot) || slotAccepts(slot, "shield"));
 }
@@ -382,7 +382,7 @@ function matchesGenericSlot(slot, item) {
 /**
  * Standard fallback slots for item classification
  */
-export function getDefaultSlotsForClassification(classification) {
+function getDefaultSlotsForClassification(classification) {
   switch (classification) {
     case "weapon_two_handed":
       return [SLOTS.MAIN_HAND];

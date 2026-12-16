@@ -7,13 +7,13 @@ import { MODULE_ID } from "../constants.js";
 import { TIP_TIMING, TIP_MAX_DEPTH, cardsToSweep, openDelay, placeCompareRects, planClose, planOpen, planPin } from "../core/tooltips.js";
 import { annotateCompareStats, findCompareTargets } from "../core/item-compare.js";
 import { damageParts } from "../core/damage-scenes.js";
-import { concealsDetails, readCardData, readDamageType } from "../integrations/dnd5e.js";
+import { concealsDetails, listStatusEffects, readCardData, readDamageType } from "../integrations/dnd5e.js";
 import { startScene } from "./damage-scenes.js";
 import { t, unwrapSecrets } from "./html.js";
 import { scRarityColor, scSchoolColor } from "../integrations/sc-rarity-colors.js";
 import { stampTheme } from "./theme-root.js";
 
-export const TOOLTIP_TEMPLATE = `modules/${MODULE_ID}/templates/window/tooltip-card.hbs`;
+const TOOLTIP_TEMPLATE = `modules/${MODULE_ID}/templates/window/tooltip-card.hbs`;
 
 /** What opens a card in the window, and inside a card. */
 const TRIGGERS = ".aim-dmg[data-dmg], [data-row], .aim-slot[data-item-id], .aim-socket[data-item-id], .aim-slotless-item[data-item-id], [data-effect-row], .aim-fav[data-fav-id], .aim-cond[data-status], a.content-link[data-uuid]";
@@ -27,6 +27,7 @@ class TooltipLayer {
   constructor(doc) {
     this.doc = doc;
     this.cards = [];
+    this.opening = new Set();
     this.seq = 0;
     this.openTimer = null;
     this.sweepTimer = null;
@@ -101,63 +102,74 @@ class TooltipLayer {
   }
 
   async open(anchor, app) {
-    if (!anchor.isConnected || this.cards.some((c) => c.anchor === anchor)) return;
+    if (!anchor.isConnected || this.opening.has(anchor) || this.cards.some((c) => c.anchor === anchor)) return;
     const parent = this.record(anchor.closest(".aim-tip"));
-    const plan = planOpen(this.cards, parent?.id ?? null);
-    if (!plan) return;
-    const isDamage = anchor.matches(".aim-dmg[data-dmg]");
-    const doc = isDamage ? null : await resolveAnchor(anchor, app);
-    const compareTarget = !isDamage && doc && shouldCompareAnchor(anchor, doc, app)
-      ? findCompareTargets(app.actor, doc).find((target) => !concealsDetails(target.item)) ?? null
-      : null;
-    const [card, equippedCard] = isDamage
-      ? [await damageCard(anchor.dataset.dmg), null]
-      : await Promise.all([readCardData(doc), compareTarget ? readCardData(compareTarget.item) : null]);
-    // The pointer may have moved on while the document loaded.
-    if (!card || !anchor.isConnected || !(this.under(anchor) || anchor.contains(this.doc.activeElement))) return;
+    if (!planOpen(this.cards, parent?.id ?? null)) return;
+    this.opening.add(anchor);
+    try {
+      const isDamage = anchor.matches(".aim-dmg[data-dmg]");
+      const doc = isDamage ? null : await resolveAnchor(anchor, app);
+      const compareTarget = !isDamage && doc && shouldCompareAnchor(anchor, doc, app)
+        ? findCompareTargets(app.actor, doc).find((target) => !concealsDetails(target.item)) ?? null
+        : null;
+      const [card, equippedCard] = isDamage
+        ? [await damageCard(anchor.dataset.dmg), null]
+        : await Promise.all([readCardData(doc), compareTarget ? readCardData(compareTarget.item) : null]);
+      // The pointer may have moved on while the document loaded.
+      if (!card || !anchor.isConnected || !(this.under(anchor) || anchor.contains(this.doc.activeElement))) return;
 
-    const primaryCard = equippedCard
-      ? { ...card, stats: annotateCompareStats(card.stats, equippedCard.stats) }
-      : card;
-    const compareCard = equippedCard
-      ? { ...equippedCard, isCompare: true, compareBadge: t("AIM.tips.equippedIn", { slot: compareTarget.slotLabel }) }
-      : null;
-    const [cardEl, compareEl] = await Promise.all([
-      this.#renderCard(primaryCard, plan.depth),
-      compareCard ? this.#renderCard(compareCard, plan.depth) : null
-    ]);
-    if (!anchor.isConnected || !(this.under(anchor) || anchor.contains(this.doc.activeElement))) return;
+      const freshParent = parent && this.cards.includes(parent) ? parent : null;
+      const plan = planOpen(this.cards, freshParent?.id ?? null);
+      if (!plan || this.cards.some((c) => c.anchor === anchor)) return;
 
-    for (const id of plan.replace) this.close(this.cards.find((c) => c.id === id));
-    this.restamp();
-    this.el.append(cardEl);
-    if (compareEl) {
-      this.el.append(compareEl);
-      const view = anchor.ownerDocument.defaultView;
-      const layout = placeCompareRects(
-        anchor.getBoundingClientRect(),
-        { width: cardEl.offsetWidth, height: cardEl.offsetHeight },
-        { width: compareEl.offsetWidth, height: compareEl.offsetHeight },
-        { width: view.innerWidth, height: view.innerHeight }
-      );
-      cardEl.style.left = `${layout.primary.left}px`;
-      cardEl.style.top = `${layout.primary.top}px`;
-      compareEl.style.left = `${layout.compare.left}px`;
-      compareEl.style.top = `${layout.compare.top}px`;
-    } else {
-      place(cardEl, anchor);
-    }
+      const primaryCard = equippedCard
+        ? { ...card, stats: annotateCompareStats(card.stats, equippedCard.stats) }
+        : card;
+      const compareCard = equippedCard
+        ? { ...equippedCard, isCompare: true, compareBadge: t("AIM.tips.equippedIn", { slot: compareTarget.slotLabel }) }
+        : null;
+      const [cardEl, compareEl] = await Promise.all([
+        this.#renderCard(primaryCard, plan.depth),
+        compareCard ? this.#renderCard(compareCard, plan.depth) : null
+      ]);
+      if (!anchor.isConnected || !(this.under(anchor) || anchor.contains(this.doc.activeElement))) return;
 
-    this.#mountScene(cardEl, primaryCard);
-    const rec = { id: `tip${++this.seq}`, el: cardEl, anchor, app, parent: parent?.id ?? null, depth: plan.depth, pinned: false, companion: false, at: 0 };
-    this.cards.push(rec);
-    this.wire(rec);
+      const commitPlan = planOpen(this.cards, freshParent?.id ?? null);
+      if (!commitPlan || this.cards.some((c) => c.anchor === anchor)) return;
 
-    if (compareEl) {
-      this.#mountScene(compareEl, compareCard);
-      const compareRec = { id: `tip${++this.seq}`, el: compareEl, anchor, app, parent: rec.id, depth: plan.depth, pinned: false, companion: true, at: 0 };
-      this.cards.push(compareRec);
-      this.wire(compareRec);
+      for (const id of commitPlan.replace) this.close(this.cards.find((c) => c.id === id));
+      this.restamp();
+      this.el.append(cardEl);
+      if (compareEl) {
+        this.el.append(compareEl);
+        const view = anchor.ownerDocument.defaultView;
+        const layout = placeCompareRects(
+          anchor.getBoundingClientRect(),
+          { width: cardEl.offsetWidth, height: cardEl.offsetHeight },
+          { width: compareEl.offsetWidth, height: compareEl.offsetHeight },
+          { width: view.innerWidth, height: view.innerHeight }
+        );
+        cardEl.style.left = `${layout.primary.left}px`;
+        cardEl.style.top = `${layout.primary.top}px`;
+        compareEl.style.left = `${layout.compare.left}px`;
+        compareEl.style.top = `${layout.compare.top}px`;
+      } else {
+        place(cardEl, anchor);
+      }
+
+      this.#mountScene(cardEl, primaryCard);
+      const rec = { id: `tip${++this.seq}`, el: cardEl, anchor, app, parent: freshParent?.id ?? null, depth: commitPlan.depth, pinned: false, companion: false, at: 0 };
+      this.cards.push(rec);
+      this.wire(rec);
+
+      if (compareEl) {
+        this.#mountScene(compareEl, compareCard);
+        const compareRec = { id: `tip${++this.seq}`, el: compareEl, anchor, app, parent: rec.id, depth: commitPlan.depth, pinned: false, companion: true, at: 0 };
+        this.cards.push(compareRec);
+        this.wire(compareRec);
+      }
+    } finally {
+      this.opening.delete(anchor);
     }
   }
 
@@ -191,10 +203,16 @@ class TooltipLayer {
       const dx = event.clientX - box.left;
       const dy = event.clientY - box.top;
       const move = (e) => { el.style.left = `${e.clientX - dx}px`; el.style.top = `${e.clientY - dy}px`; };
-      const up = () => { this.doc.removeEventListener("pointermove", move); this.doc.removeEventListener("pointerup", up); el.classList.remove("is-dragging"); };
+      const stopDrag = () => {
+        this.doc.removeEventListener("pointermove", move);
+        this.doc.removeEventListener("pointerup", stopDrag);
+        el.classList.remove("is-dragging");
+        rec.stopDrag = null;
+      };
+      rec.stopDrag = stopDrag;
       el.classList.add("is-dragging");
       this.doc.addEventListener("pointermove", move);
-      this.doc.addEventListener("pointerup", up);
+      this.doc.addEventListener("pointerup", stopDrag);
     });
   }
 
@@ -217,6 +235,7 @@ class TooltipLayer {
     for (const id of close) {
       const card = this.cards.find((c) => c.id === id);
       clearTimeout(card.hold);
+      card.stopDrag?.();
       card.el.dispatchEvent(new CustomEvent("aim-tip-close"));
       card.el.classList.add("is-leaving");
       const motion = this.el.dataset.motion;
@@ -312,7 +331,7 @@ async function resolveAnchor(anchor, app) {
   if (anchor.matches("a.content-link[data-uuid]")) return foundry.utils.fromUuid(anchor.dataset.uuid);
   if (anchor.matches("[data-effect-row]")) return foundry.utils.fromUuid(anchor.closest("[data-effect-uuid]")?.dataset.effectUuid);
   if (anchor.matches(".aim-cond[data-status]")) {
-    const reference = CONFIG.statusEffects?.find((s) => s.id === anchor.dataset.status)?.reference;
+    const reference = listStatusEffects().find((s) => s.id === anchor.dataset.status)?.reference;
     return reference ? foundry.utils.fromUuid(reference) : null;
   }
   if (anchor.matches(".aim-fav[data-fav-id]")) {

@@ -58,7 +58,7 @@ export function getSystemWeightUnit() {
  * @param {string} unit
  * @returns {number}
  */
-export function lbsPerUnit(unit) {
+function lbsPerUnit(unit) {
   const raw = String(unit || "lb").trim();
   const key = raw.toLowerCase();
   // dnd5e's keys are case-sensitive: «Mg» (megagram) is not «mg».
@@ -86,7 +86,7 @@ export function convertWeight(value, sourceUnit = "lb", targetUnit = "lb") {
 /**
  * Convert pounds (lbs) to display unit (lbs or kg)
  */
-export function formatWeight(lbs, unit = "lb") {
+function formatWeight(lbs, unit = "lb") {
   return Number(convertWeight(lbs, "lb", unit).toFixed(1));
 }
 
@@ -111,7 +111,7 @@ export function getItemWeightInUnit(item, targetUnit = null) {
 /**
  * Calculate raw weight of a single item document in pounds (lbs)
  */
-export function getItemWeightLbs(item) {
+function getItemWeightLbs(item) {
   return getItemWeightInUnit(item, "lb");
 }
 
@@ -166,8 +166,9 @@ export function computeActorCapacity(actor, unit = "lb") {
   // Prefer the system's own derived thresholds when available.
   const systemEnc = getSystemEncumbrance(actor);
   if (systemEnc) {
+    const worldUnit = getSystemWeightUnit();
     // dnd5e derives its block in the world's unit; the caller asked for `unit`.
-    const inUnit = (value) => convertWeight(value, getSystemWeightUnit(), unit);
+    const inUnit = (value) => convertWeight(value, worldUnit, unit);
     const thresholds = systemEnc.thresholds ?? {};
     const maxVal = inUnit(num(systemEnc.max, 0));
     const encumberedVal = inUnit(num(thresholds.encumbered, num(systemEnc.max, 0) / 3));
@@ -232,7 +233,7 @@ export function computeActorCapacity(actor, unit = "lb") {
  * Without the system setting (tests, other systems) the variant tiers are shown.
  * @returns {"none"|"normal"|"variant"}
  */
-export function getEncumbranceRule() {
+function getEncumbranceRule() {
   try {
     const settings = globalThis.game?.settings;
     if (!settings?.settings?.has?.("dnd5e.encumbrance")) return "variant";

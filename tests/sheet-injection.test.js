@@ -109,23 +109,14 @@ function setupSheetClasses() {
       return this;
     }
   }
-  class TestActorSheetV1 {
-    render(force, options) {
-      vanillaCalls.push({ sheet: this, force, options, v1: true });
-      return this;
-    }
-  }
   globalThis.foundry = {
     ...originalFoundry,
     applications: {
       ...originalFoundry.applications,
       sheets: { ActorSheetV2: TestActorSheetV2 }
-    },
-    appv1: {
-      sheets: { ActorSheet: TestActorSheetV1 }
     }
   };
-  return { TestActorSheetV2, TestActorSheetV1, vanillaCalls };
+  return { TestActorSheetV2, vanillaCalls };
 }
 
 describe("non-GM actor sheet redirect", () => {
@@ -148,18 +139,16 @@ describe("non-GM actor sheet redirect", () => {
   });
 
   it("never redirects GM actions even when the setting is enabled", async () => {
-    const { TestActorSheetV2, TestActorSheetV1, vanillaCalls } = setupSheetClasses();
+    const { TestActorSheetV2, vanillaCalls } = setupSheetClasses();
     const openedActors = [];
     game.user = { isGM: true };
     registerSheetInjectionHooks({ openWindow: actor => { openedActors.push(actor); return { actor }; } });
 
     const v2Sheet = characterSheet({ SheetClass: TestActorSheetV2 });
-    const v1Sheet = characterSheet({ SheetClass: TestActorSheetV1 });
     await v2Sheet.render({ force: true });
-    v1Sheet.render(true);
 
     assert.deepEqual(openedActors, []);
-    assert.equal(vanillaCalls.length, 2);
+    assert.equal(vanillaCalls.length, 1);
   });
 
   it("respects the replaceActorSheet client setting when turned off", async () => {
@@ -255,8 +244,8 @@ describe("non-GM actor sheet redirect", () => {
     assert.equal(vanillaCalls.length, 1);
   });
 
-  it("integrates with libWrapper MIXED mode when active and handles AppV1 synchronously", async () => {
-    const { TestActorSheetV2, TestActorSheetV1, vanillaCalls } = setupSheetClasses();
+  it("integrates with libWrapper MIXED mode when active on ActorSheetV2", async () => {
+    const { TestActorSheetV2, vanillaCalls } = setupSheetClasses();
     const registrations = [];
     const openedActors = [];
     game.user = { isGM: false };
@@ -278,24 +267,20 @@ describe("non-GM actor sheet redirect", () => {
     registerSheetInjectionHooks({ openWindow: actor => { openedActors.push(actor); return { actor }; } });
     registerSheetInjectionHooks({ openWindow: actor => { openedActors.push(actor); return { actor }; } });
 
-    assert.equal(registrations.length, 2);
+    assert.equal(registrations.length, 1);
     assert.deepEqual(registrations.map(entry => entry.target), [
-      "foundry.applications.sheets.ActorSheetV2.prototype.render",
-      "foundry.appv1.sheets.ActorSheet.prototype.render"
+      "foundry.applications.sheets.ActorSheetV2.prototype.render"
     ]);
     assert.ok(registrations.every(entry => entry.moduleId === "actor-inventory-manager" && entry.type === "MIXED"));
 
     const v2Sheet = characterSheet({ SheetClass: TestActorSheetV2 });
-    const v1Sheet = characterSheet({ SheetClass: TestActorSheetV1 });
     assert.equal(await v2Sheet.render({ force: true }), v2Sheet);
-    assert.equal(v1Sheet.render(true), v1Sheet);
-    assert.equal(openedActors.length, 2);
+    assert.equal(openedActors.length, 1);
     assert.equal(vanillaCalls.length, 0);
 
     game.user = { isGM: true };
     assert.equal(await v2Sheet.render({ force: true }), v2Sheet);
-    assert.equal(v1Sheet.render(true), v1Sheet);
-    assert.equal(vanillaCalls.length, 2);
+    assert.equal(vanillaCalls.length, 1);
   });
 
   it("falls back to direct prototype wrap when libWrapper registration throws", async () => {

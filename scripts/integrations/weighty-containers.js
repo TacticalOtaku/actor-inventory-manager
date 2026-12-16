@@ -16,19 +16,12 @@ export function isWeightyContainersActive() {
 }
 
 /**
- * Resolve the Weighty Containers public API.
- *
- * `game.modules.get(...).api` is the supported handle (Weighty Containers 3.4+).
- * `globalThis.weightyCont` is the console handle and is accepted as a fallback
- * for older builds, which published only that.
- *
+ * Resolve the Weighty Containers public API (`apiVersion: 3` on `4.0.0+`).
  * @returns {Object|null}
  */
 export function getWeightyContainersApi() {
   if (!isWeightyContainersActive()) return null;
-  return globalThis.game?.modules?.get(WEIGHTY_CONTAINERS_MODULE_ID)?.api
-    ?? globalThis.weightyCont
-    ?? null;
+  return globalThis.game?.modules?.get(WEIGHTY_CONTAINERS_MODULE_ID)?.api ?? null;
 }
 
 /**
@@ -73,8 +66,8 @@ export function getContainerWeightReductionPct(containerItem) {
 }
 
 /**
- * How much of an item's weight its actor carries, from 0 to 1: none in a weightless bag, less in a Weighty Containers
- * one. Weighty Containers 3.10+ answers this itself, by the rules it counts the actor's load with.
+ * How much of an item's weight its actor carries, from 0 to 1. Delegates to Weighty Containers (`getCarriedShare`)
+ * when active; falls back only to checking weightless containers (`weightlessContents`) when the module is inactive.
  * @param {Object} actor
  * @param {Object} item
  * @returns {number}
@@ -85,111 +78,14 @@ export function carriedShare(actor, item) {
     try {
       return Math.min(1, Math.max(0, num(api.getCarriedShare(actor, item), 1)));
     } catch (err) {
-      LOG.debug("Weighty Containers getCarriedShare failed, walking the containers", err);
+      LOG.debug("Weighty Containers getCarriedShare failed", err);
     }
   }
-  // shortcut: this walk copies Weighty Containers' load rules; drop it once WC before 3.10 is unsupported.
-  let share = 1;
   for (let id = item?.system?.container, seen = new Set(); id && !seen.has(id); id = actor.items.get(id)?.system?.container) {
     seen.add(id);
-    const container = actor.items.get(id);
-    if (container?.system?.properties?.has?.("weightlessContents")) return 0;
-    if (container && isWeightyContainersActive()) share *= 1 - getContainerWeightReductionPct(container) / 100;
+    if (actor.items.get(id)?.system?.properties?.has?.("weightlessContents")) return 0;
   }
-  return share;
-}
-
-/**
- * Normalize a restriction flag into a token list.
- * Weighty Containers stores these either as arrays or as delimited strings,
- * so both shapes have to be accepted.
- * @param {unknown} value
- * @returns {Array<string>}
- */
-export function parseTokenList(value) {
-  if (Array.isArray(value)) {
-    return value.map(v => String(v ?? "").trim().toLowerCase()).filter(Boolean);
-  }
-  return String(value ?? "")
-    .split(/[,\n;]/)
-    .map(v => v.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-/**
- * Get container rules configuration if set
- * @param {Object} containerItem
- * @returns {Object|null}
- */
-export function getContainerRulesConfig(containerItem) {
-  if (!containerItem) return null;
-
-  const api = getWeightyContainersApi();
-  if (typeof api?.getContainerRestrictions === "function") {
-    try {
-      const restrictions = api.getContainerRestrictions(containerItem);
-      if (restrictions) {
-        return {
-          reductionPct: getContainerWeightReductionPct(containerItem),
-          ...restrictions
-        };
-      }
-    } catch (err) {
-      LOG.debug("Weighty Containers getContainerRestrictions failed, using flags", err);
-    }
-  }
-
-  const flags = containerItem.flags?.[WEIGHTY_CONTAINERS_MODULE_ID];
-  if (!flags) return null;
-
-  return {
-    reductionPct: num(flags.reductionPct, 0),
-    allowedTypes: parseTokenList(flags.allowedTypes),
-    allowedSubtypes: parseTokenList(flags.allowedSubtypes),
-    requiredProperties: parseTokenList(flags.requiredProperties),
-    forbiddenProperties: parseTokenList(flags.forbiddenProperties),
-    propertyMatchMode: flags.propertyMatchMode === "any" ? "any" : "all"
-  };
-}
-
-/**
- * Collect the lowercase property tokens of an item, mirroring Weighty Containers.
- * @param {Object} item
- * @returns {Set<string>}
- */
-function getItemPropertyTokens(item) {
-  const tokens = new Set();
-  for (const property of item?.system?.properties ?? []) tokens.add(String(property ?? "").trim().toLowerCase());
-  tokens.delete("");
-  return tokens;
-}
-
-/**
- * Tokens a subtype restriction is matched against: type, subtype, base item,
- * identifier, weapon-type alias and properties - the same set Weighty
- * Containers uses.
- * @param {Object} item
- * @returns {Set<string>}
- */
-function getItemMatchTokens(item) {
-  const tokens = new Set();
-  const add = value => {
-    const token = String(value ?? "").trim().toLowerCase();
-    if (token) tokens.add(token);
-  };
-  add(item?.type);
-  const typeData = item?.system?.type;
-  if (typeData && typeof typeData === "object") {
-    add(typeData.value);
-    add(typeData.subtype);
-    add(typeData.baseItem);
-    add(typeData.identifier);
-    add(globalThis.CONFIG?.DND5E?.weaponTypeMap?.[typeData.value]);
-  }
-  const attackType = item?.system?.attackType;
-  if (typeof attackType === "string") add(attackType);
-  for (const property of getItemPropertyTokens(item)) add(property);
-  return tokens;
+  return 1;
 }
 
 function localizeReason(key, data) {
@@ -225,11 +121,7 @@ function describeRejection(code, containerItem, droppedItem, restrictions = {}) 
 }
 
 /**
- * Validate moving an item into a container against Weighty Containers rules.
- * Delegates to the module's own validator when available so the two modules
- * cannot drift apart; otherwise applies an equivalent local check.
- * Capacity is not checked here: Weighty Containers enforces it itself when the
- * item's container changes, and reports the overflow in its own words.
+ * Validate moving an item into a container against Weighty Containers (`api.validateContainerRestrictions`).
  * @param {Object} containerItem
  * @param {Object} droppedItem
  * @returns {{ ok: boolean, code?: string, reason?: string }}
@@ -239,51 +131,25 @@ export function validateContainerDrop(containerItem, droppedItem) {
   if (!isWeightyContainersActive()) return { ok: true };
 
   const api = getWeightyContainersApi();
-  if (typeof api?.validateContainerRestrictions === "function") {
-    try {
-      const result = api.validateContainerRestrictions(containerItem, droppedItem);
-      if (result && typeof result.ok === "boolean") {
-        if (result.ok) return { ok: true };
-        return {
-          ok: false,
-          code: result.reason ?? null,
-          reason: describeRejection(result.reason, containerItem, droppedItem, result.restrictions)
-        };
-      }
-    } catch (err) {
-      LOG.debug("Weighty Containers validation failed, using local rules", err);
+  if (typeof api?.validateContainerRestrictions !== "function") return { ok: true };
+  try {
+    const result = api.validateContainerRestrictions(containerItem, droppedItem);
+    if (result && typeof result.ok === "boolean") {
+      if (result.ok) return { ok: true };
+      return {
+        ok: false,
+        code: result.reason ?? null,
+        reason: describeRejection(result.reason, containerItem, droppedItem, result.restrictions)
+      };
     }
+  } catch (err) {
+    LOG.debug("Weighty Containers validation failed", err);
   }
-
-  const config = getContainerRulesConfig(containerItem);
-  if (!config) return { ok: true };
-
-  const reject = code => ({ ok: false, code, reason: describeRejection(code, containerItem, droppedItem, config) });
-  const itemType = String(droppedItem.type ?? "").toLowerCase();
-  const propTokens = getItemPropertyTokens(droppedItem);
-
-  // Same order as Weighty Containers: type, subtype, required, forbidden.
-  if (config.allowedTypes.length > 0 && !config.allowedTypes.includes(itemType)) return reject("type");
-
-  if (config.allowedSubtypes.length > 0) {
-    const matchTokens = getItemMatchTokens(droppedItem);
-    if (!config.allowedSubtypes.some(token => matchTokens.has(token))) return reject("subtype");
-  }
-
-  if (config.requiredProperties.length > 0) {
-    const satisfied = config.propertyMatchMode === "any"
-      ? config.requiredProperties.some(p => propTokens.has(p))
-      : config.requiredProperties.every(p => propTokens.has(p));
-    if (!satisfied) return reject("property");
-  }
-
-  if (config.forbiddenProperties.some(forbidden => propTokens.has(forbidden))) return reject("forbiddenProperty");
-
   return { ok: true };
 }
 
 /**
- * Open Weighty Containers configuration dialog for a container item
+ * Open Weighty Containers configuration dialog for a container item (`openRulesDialog` in WC 4.0.0+).
  * @param {Object} containerItem
  */
 export async function openWeightyContainersDialog(containerItem) {
@@ -294,9 +160,8 @@ export async function openWeightyContainersDialog(containerItem) {
   }
 
   const api = getWeightyContainersApi();
-  const apiOpen = api?.openRulesDialog ?? api?.openReductionDialog;
-  if (typeof apiOpen === "function") {
-    return apiOpen(containerItem);
+  if (typeof api?.openRulesDialog === "function") {
+    return api.openRulesDialog(containerItem);
   }
 
   LOG.warn("Weighty Containers exposes no rules dialog; opening the item sheet instead", {

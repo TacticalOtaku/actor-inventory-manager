@@ -71,6 +71,28 @@ export function cascade(container, selector) {
 const SPOT = '.aim-ability, .aim-rest-btn, .aim-stat, [data-panel="overview"] .aim-card';
 const PRESS = `.aim-ability button, ${SPOT}, .aim-btn, .aim-ibtn`;
 
+/** Animate a numeric text readout with cubic ease-out, cancelling any active transition on `el`. */
+export function countText(el, from, to, { duration = 420, format = (v) => String(Math.round(v)), onDone } = {}) {
+  if (!el) return;
+  if (el._countRaf) cancelAnimationFrame(el._countRaf);
+  const start = performance.now();
+  const step = (now) => {
+    if (!el.isConnected) {
+      el._countRaf = null;
+      return;
+    }
+    const k = Math.min(1, (now - start) / duration);
+    el.textContent = format(from + (to - from) * (1 - (1 - k) ** 3));
+    if (k < 1) {
+      el._countRaf = requestAnimationFrame(step);
+      return;
+    }
+    el._countRaf = null;
+    if (onDone) onDone();
+  };
+  el._countRaf = requestAnimationFrame(step);
+}
+
 /**
  * The cursor light and the press ripple, delegated once on the window: «Все» and «Сдержанно», none with motion off.
  * The light is a glow moved by a transform and the ripple a scaled circle, so both stay on the compositor (#9).

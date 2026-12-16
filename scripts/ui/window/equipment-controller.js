@@ -174,7 +174,7 @@ export class EquipmentController {
     this.bindLoadoutToolbar();
     if (this._openDetail) {
       this._openDetail = false;
-      const detail = el.querySelector(`.aim-rowwrap[data-key="${this.selectedKey}"] [data-detail]`);
+      const detail = this.selectedKey && el.querySelector(`.aim-rowwrap[data-key="${CSS.escape(this.selectedKey)}"] [data-detail]`);
       if (detail?.offsetHeight && this.app.motionOn) {
         // Opacity and a short slide, not the height: only transform and opacity animate (#9).
         detail.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: SETTLE });
@@ -326,12 +326,15 @@ export class EquipmentController {
   }
 
   async toggleSelect(id, key = id) {
+    const seq = (this._selectSeq = (this._selectSeq ?? 0) + 1);
     const closing = this.selectedKey === key;
     const item = this.app.actor.items.get(id);
     if (!closing && isNewItem(item) && item.isOwner) item.unsetFlag(MODULE_ID, FLAGS.TRADE_NEW);
-    const open = this.selectedKey && this.app.element.querySelector(`.aim-rowwrap[data-key="${this.selectedKey}"] [data-detail]`);
+    const open = this.selectedKey && this.app.element.querySelector(`.aim-rowwrap[data-key="${CSS.escape(this.selectedKey)}"] [data-detail]`);
     if (open?.offsetHeight && this.app.motionOn) {
-      await open.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }], { duration: 160, easing: SETTLE }).finished;
+      await open.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }], { duration: 160, easing: SETTLE })
+        .finished.catch(() => {});
+      if (seq !== this._selectSeq) return;
     }
     this.selected = closing ? null : id;
     this.selectedKey = closing ? null : key;

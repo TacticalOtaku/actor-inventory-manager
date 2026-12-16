@@ -45,8 +45,9 @@ test("active Item Piles uses custom payment and transfer API without standard co
   assert.equal(calls[0].price, "3cr");
   assert.equal(calls[0].options.interactionId, "deal");
   assert.equal(a.system.currency.gp, 10);
-  // Item Piles' payment strings skip secondary currencies, so the trade never offers them as money.
+  // Item Piles' payment strings skip secondary currencies, and 3.4.0 includes Currency Holders (container coins).
   assert.equal(asked.secondary, false);
+  assert.equal(asked.includeHolders, true);
 });
 test("active but broken Item Piles never falls back", () => {
   setup({});

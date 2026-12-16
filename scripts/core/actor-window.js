@@ -39,35 +39,12 @@ export function resolveTheme(choice, schemeIsLight) {
   return choice === "parchment" ? "parchment" : "night";
 }
 
-/** 1.x stored dark / light / auto. */
-export function themeFromLegacy(value) {
-  return { dark: "night", light: "parchment", auto: "auto" }[value] ?? "night";
-}
-
 /** Accents are stored by name; each theme has its own colour for each name (#17, #26). */
 export const ACCENTS = Object.freeze(["brass", "embers", "arcane", "forest", "frost", "rose"]);
 export const DEFAULT_ACCENT = "brass";
 
 export function normalizeAccent(name) {
   return ACCENTS.includes(name) ? name : DEFAULT_ACCENT;
-}
-
-/** The nearest named accent for each of the ten 1.x hues (#17). */
-const LEGACY_ACCENTS = Object.freeze({
-  amber: "brass",
-  peach: "embers",
-  rose: "rose",
-  orchid: "rose",
-  lavender: "arcane",
-  periwinkle: "arcane",
-  sage: "forest",
-  mint: "forest",
-  azure: "frost",
-  steel: "frost"
-});
-
-export function accentFromLegacy(id) {
-  return LEGACY_ACCENTS[id] ?? DEFAULT_ACCENT;
 }
 
 export const DENSITIES = Object.freeze(["comfortable", "compact"]);
@@ -90,7 +67,7 @@ export function fallbackTab(current, visible) {
 }
 
 /** Rail blocks the player can hide; hit points always show. `needs: "magic"` hides itself without spells. */
-export const RAIL_BLOCKS = Object.freeze([
+const RAIL_BLOCKS = Object.freeze([
   { id: "hitDice", types: ["character"] },
   { id: "spellSlots", needs: "magic", types: ["character", "npc"] },
   { id: "stats" },

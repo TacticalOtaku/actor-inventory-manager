@@ -115,4 +115,14 @@ describe("shared VFX renderer lifecycle", () => {
     assert.equal(instances[0].destroyed, true);
     assert.equal(instances[0].contextLost, true);
   });
+
+  it("shrinks an oversized shared renderer back down when an idle frame is small", () => {
+    const big = { ...fakeEntry([]), size: { w: 1200, h: 900, ratio: 1 } };
+    const small = { ...fakeEntry([]), size: { w: 120, h: 80, ratio: 1 } };
+    paint(big);
+    assert.equal(instances[0].screen.width, 1200);
+    paint(small);
+    assert.equal(instances[0].screen.width, 256);
+    assert.equal(instances[0].screen.height, 256);
+  });
 });

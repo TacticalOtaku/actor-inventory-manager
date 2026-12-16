@@ -2,7 +2,7 @@
 // Preset editor - the working copy of a doll preset and its slot edits (pure)
 // ─────────────────────────────────────────────────────────
 
-import { isReservedTemplateId } from "./paperdoll-templates.js";
+import { isReservedTemplateId } from "../constants.js";
 
 const renumber = (slots) => slots.map((slot, i) => ({ ...slot, order: (i + 1) * 10 }));
 

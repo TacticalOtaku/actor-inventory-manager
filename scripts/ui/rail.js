@@ -7,7 +7,7 @@ import { heartbeatFor, railEvents, vitalState } from "../core/vitals.js";
 import { readNpc, readRail } from "../integrations/dnd5e.js";
 import { playBurst } from "./bursts.js";
 import { buildVehicleRail } from "./vehicle.js";
-import { SETTLE } from "./motion.js";
+import { SETTLE, countText } from "./motion.js";
 import { t } from "./html.js";
 import { signed } from "../core/overview.js";
 
@@ -18,7 +18,7 @@ const share = (part, whole) => (whole > 0 ? Math.max(0, Math.min(1, part / whole
  * @param {Object} actor
  * @param {{canEdit: boolean, hasSpells: boolean, hiddenBlocks: string[]}} options
  */
-export function buildRailContext(actor, { canEdit, hasSpells, hiddenBlocks }) {
+export async function buildRailContext(actor, { canEdit, hasSpells, hiddenBlocks }) {
   const rail = readRail(actor);
   const { value, max, temp } = rail.hp;
   const state = vitalState(value, max);
@@ -70,7 +70,7 @@ export function buildRailContext(actor, { canEdit, hasSpells, hiddenBlocks }) {
       exhaustionPips: Array.from({ length: rail.exhaustion.max }, (_, i) => i < rail.exhaustion.value),
       // Heroic inspiration is a character's; an NPC's chips are exhaustion and concentration.
       hasInspiration: actor.type === "character",
-      vehicle: isVehicle ? buildVehicleRail(actor) : null,
+      vehicle: isVehicle ? await buildVehicleRail(actor) : null,
       cr: npc && { text: crLabel(npc.cr), hint: t("AIM.window.npc.xp", { xp: npc.xp.toLocaleString(game.i18n.lang) }) },
       legendary
     },
@@ -196,25 +196,15 @@ export function playRailChanges(root, prev, next) {
     } else if (event === "concentration") pulse(root.querySelector(".aim-chip.is-conc"), "is-pop");
   }
   if (events.includes("hit") || events.includes("heal")) {
-    if (value?.matches?.("[data-hp-value]")) countTo(value, prev.hp, next.hp);
+    if (value?.matches?.("[data-hp-value]")) countText(value, prev.hp, next.hp);
   }
   return events.length > 0;
 }
 
 /** Restored dice, runes and pips pop back in one after another, 70 ms apart; a cascade stops at 24 (#9). */
-export function popIn(root) {
+function popIn(root) {
   const items = [...root.querySelectorAll(".aim-die:not(.is-spent), [data-rune]:not(.is-spent)")].slice(0, 24);
   items.forEach((el, i) => el.animate([{ transform: "scale(0.2)", opacity: 0 }, { transform: "scale(1.25)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 360, delay: i * 70, easing: SETTLE, fill: "backwards" }));
-}
-
-function countTo(el, from, to) {
-  const start = performance.now();
-  const step = (now) => {
-    const k = Math.min(1, (now - start) / 420);
-    el.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
 }
 
 /**
@@ -230,19 +220,24 @@ export function holdRestored(root) {
 
 /** A long rest lets night fall over the window, then a warm dawn; restored resources pop in after it. */
 export async function playLongRest(root) {
-  if (root.dataset.motion === "off") return;
+  if (!root || root.dataset.motion === "off") return;
   clearTimeout(root._restHold);
   const night = document.createElement("div");
   night.className = "aim-night";
   root.querySelector(".window-content")?.append(night);
-  // The stars come out as night falls; the burst's own dawn rises as the night lifts.
-  playBurst(root, root.querySelector(".window-content") ?? root, "night");
-  await night.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" }).finished;
-  night.classList.add("is-dawn");
-  await night.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, delay: 250, fill: "forwards" }).finished;
-  night.remove();
-  delete root.dataset.resting;
-  popIn(root);
+  try {
+    // The stars come out as night falls; the burst's own dawn rises as the night lifts.
+    playBurst(root, root.querySelector(".window-content") ?? root, "night");
+    await night.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" }).finished;
+    night.classList.add("is-dawn");
+    await night.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, delay: 250, fill: "forwards" }).finished;
+    if (root.isConnected) popIn(root);
+  } catch (error) {
+    if (error?.name !== "AbortError") throw error;
+  } finally {
+    night.remove();
+    delete root.dataset.resting;
+  }
 }
 
 /** Intact runes and lit slot gems glint one at a time, at random, about every 2 seconds (an ambient effect). */
@@ -258,7 +253,7 @@ export function startRuneGlints(app) {
 /** dnd5e's own dialogs for AC, initiative and movement (right click on the stat). */
 export function openStatConfig(actor, config) {
   const apps = globalThis.dnd5e?.applications ?? {};
-  const Cls = { ac: apps.actor?.ArmorClassConfig, init: apps.actor?.InitiativeConfig, movement: apps.shared?.MovementSensesConfig ?? apps.actor?.MovementSensesConfig }[config];
+  const Cls = { ac: apps.actor?.ArmorClassConfig, init: apps.actor?.InitiativeConfig, movement: apps.shared?.MovementSensesConfig }[config];
   if (!Cls) return;
   new Cls(config === "movement" ? { document: actor, type: "movement" } : { document: actor }).render({ force: true });
 }

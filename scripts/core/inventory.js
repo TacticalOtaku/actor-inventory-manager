@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────
 
 /** Inventory sections by dnd5e item type, in order; containers have their own section. */
-export const INVENTORY_SECTIONS = ["weapon", "equipment", "consumable", "tool", "loot"];
+const INVENTORY_SECTIONS = ["weapon", "equipment", "consumable", "tool", "loot"];
 export const VIEWS = ["list", "grid", "icons"];
 /** The icon of each list view, the same on every tab. */
 export const VIEW_ICONS = Object.freeze({ list: "fa-list", grid: "fa-grid-2", icons: "fa-grid" });

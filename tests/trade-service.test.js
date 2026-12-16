@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeGM, cancelOpenTrades, isTradeLocked, processTradeRequest, tradeState } from "../scripts/trade/service.js";
+import { activeGM, isTradeLocked, processTradeRequest, tradeState } from "../scripts/trade/service.js";
 import { LOG } from "../scripts/foundry/logger.js";
 LOG.setLevel("none");
 
@@ -352,17 +352,6 @@ test("a GM over plain http, without crypto.subtle, still fingerprints offered it
   assert.equal(tradeState().sessions[0].status, "complete");
   assert.equal(actors.get("b").items.size, 1);
 });
-test("an offer saved before 2.0.6 with the item's JSON still confirms", async () => {
-  const { actors } = setup(); await start();
-  const item = sword(actors.get("a"));
-  await offerSword();
-  const state = tradeState();
-  state.sessions[0].offers[0].items[0].fingerprint = JSON.stringify(item.toObject());
-  await game.settings.set("actor-inventory-manager", "tradeState", state);
-  await command("confirmRequest01", "confirm", "a", "p1", { revision: 1 });
-  await command("confirmRequest02", "confirm", "b", "p2", { revision: 1 });
-  assert.equal(tradeState().sessions[0].status, "complete");
-});
 test("GM recovery skips a participant deleted since and unlocks the trade", async () => {
   const { actors } = setup(); await start();
   const target = actors.get("b");
@@ -482,30 +471,6 @@ test("recovery of a preparing session with no transfer may cancel from recovery 
   assert.equal(tradeState().sessions[0].status,"cancelled");
   assert.equal(isTradeLocked(actors.get("a")),false);
 });
-
-test("migration cancellation shares the queue with requests and cannot be overwritten by an in-flight offer", async () => {
-  const { users }=setup();await start();
-  for (const user of users.values()) user.getFlag=()=>undefined;
-  globalThis.ChatMessage={implementation:{create:async()=>{}}};
-  game.i18n={localize:key=>key};
-  const save=game.settings.set;
-  let release,entered;
-  const paused=new Promise(resolve=>{entered=resolve;});
-  const hold=new Promise(resolve=>{release=resolve;});
-  let waiting=false;
-  game.settings.set=async(id,key,state)=>{
-    if(state.sessions[0]?.revision===1&&!waiting){waiting=true;entered();await hold;}
-    return save(id,key,state);
-  };
-  const offer=command("offerRequest0001","offer","a","p1",{revision:0,offer:{items:[],money:{gp:3}}});
-  await paused;
-  const cancellation=cancelOpenTrades();
-  await new Promise(resolve=>setImmediate(resolve));
-  release();await offer;
-  assert.equal(await cancellation,1);
-  assert.equal(tradeState().sessions[0].status,"cancelled");
-});
-
 
 test("an incomplete recovery journal cannot acknowledge a successful restore", async () => {
   const { actors }=setup();await start();

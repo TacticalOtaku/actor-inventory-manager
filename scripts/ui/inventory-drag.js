@@ -76,6 +76,8 @@ function shake(node) {
 export function bindInventoryDrag(app) {
   const el = app.element;
   let dragged = null;
+  let internalOtherDrag = false;
+  let dragManualSort = false;
   let fromDoll = false;
   let fromSocket = false;
   // Trays that sprang open under the drag stay open after it.
@@ -104,6 +106,8 @@ export function bindInventoryDrag(app) {
     el.querySelector(".is-dragging")?.classList.remove("is-dragging");
     for (const slot of el.querySelectorAll(".aim-slot.is-fit")) slot.classList.remove("is-fit");
     dragged = null;
+    internalOtherDrag = false;
+    dragManualSort = false;
     fromDoll = fromSocket = false;
     if (sprung.size) {
       const folds = { ...game.settings.get(MODULE_ID, "trayFolds") };
@@ -112,7 +116,7 @@ export function bindInventoryDrag(app) {
         if (tray) folds[tray.uuid] = false;
       }
       sprung.clear();
-      game.settings.set(MODULE_ID, "trayFolds", folds);
+      game.settings.set(MODULE_ID, "trayFolds", folds).catch((error) => LOG.error("Failed to save trayFolds", error));
     }
     draggedFav = null;
     draggedNew = null;
@@ -144,7 +148,12 @@ export function bindInventoryDrag(app) {
     }
     const source = event.target.closest?.(DRAGGABLE);
     const item = source && app.actor.items.get(source.closest("[data-item-id]")?.dataset.itemId);
-    if (!item || !app.canEdit) return;
+    if (!item || !app.canEdit) {
+      internalOtherDrag = true;
+      return;
+    }
+    internalOtherDrag = false;
+    dragManualSort = listPrefsFor(game.settings.get(MODULE_ID, "listPrefs"), "equipment").sort === "manual";
     event.dataTransfer.setData("text/plain", JSON.stringify({ ...item.toDragData(), aimActorUuid: app.actorKey, aimItemId: item.id }));
     event.dataTransfer.effectAllowed = "copyMove";
     source.classList.add("is-dragging");
@@ -158,6 +167,7 @@ export function bindInventoryDrag(app) {
   });
 
   el.addEventListener("dragover", (event) => {
+    if (internalOtherDrag) return;
     if (draggedFav || draggedNew) {
       const target = favoriteTarget(event);
       light(target?.kind === "reorder" ? { ...target, kind: "sort" } : target);
@@ -172,8 +182,7 @@ export function bindInventoryDrag(app) {
       light(event.target.closest?.("[data-tray]") ? { node: event.target.closest("[data-tray]") } : null);
       return;
     }
-    const manual = listPrefsFor(game.settings.get(MODULE_ID, "listPrefs"), "equipment").sort === "manual";
-    const target = dropTarget(event.target, event, manual, dragged, fromDoll);
+    const target = dropTarget(event.target, event, dragManualSort, dragged, fromDoll);
     light(target);
     if (!target) return;
     event.preventDefault();
@@ -198,6 +207,7 @@ export function bindInventoryDrag(app) {
   });
 
   el.addEventListener("drop", (event) => {
+    if (internalOtherDrag) return reset();
     if (draggedFav || draggedNew) {
       const target = favoriteTarget(event);
       const fav = draggedFav;
@@ -220,12 +230,12 @@ export function bindInventoryDrag(app) {
         .then(({ refusal, note, shakeTray }) => {
           if (refusal) refuseDrop(app, event, refusal);
           else if (note) noteDrop(app, event, note);
-          if (shakeTray) shake(app.element.querySelector(`[data-tray="${tray}"]`));
+          if (shakeTray && tray) shake(app.element.querySelector(`[data-tray="${CSS.escape(tray)}"]`));
         })
         .catch((error) => LOG.error("Drop from outside failed", error));
       return;
     }
-    const manual = listPrefsFor(game.settings.get(MODULE_ID, "listPrefs"), "equipment").sort === "manual";
+    const manual = dragManualSort || listPrefsFor(game.settings.get(MODULE_ID, "listPrefs"), "equipment").sort === "manual";
     const target = dropTarget(event.target, event, manual, dragged, fromDoll);
     // A socket dragged out of the doll ends the attunement; the item stays worn.
     if (target?.kind === "unequip" && fromSocket) target.kind = "unattune";
@@ -245,12 +255,13 @@ export function bindInventoryDrag(app) {
  * Moves an item where it was dropped: before or after a row, into a container (Weighty Containers checks it first,
  * a container never goes into itself), or out of its container. The item's type, and so its section, never changes.
  */
-export async function moveInventoryItem(app, item, target) {
+async function moveInventoryItem(app, item, target) {
   if (!app.canEdit) return;
   // A slot equips through the equipment rules; a refusal shakes it with the reason the rules give.
   if (target.kind === "slot") {
-    if (item.system.equipped && app.element.querySelector(`.aim-slot[data-slot="${target.id}"][data-item-id="${item.id}"]`)) return;
-    if (!await equipItemToSlot(item.actor, item, target.id)) shake(app.element.querySelector(`.aim-slot[data-slot="${target.id}"]`));
+    const slotSel = `.aim-slot[data-slot="${CSS.escape(target.id)}"]`;
+    if (item.system.equipped && app.element.querySelector(`${slotSel}[data-item-id="${CSS.escape(item.id)}"]`)) return;
+    if (!await equipItemToSlot(item.actor, item, target.id)) shake(app.element.querySelector(slotSel));
     return;
   }
   if (target.kind === "favorite") return app.addFavorite({ type: "item", id: item.getRelativeUUID(item.actor) });
@@ -281,5 +292,7 @@ export async function moveInventoryItem(app, item, target) {
   }
   await setItemContainer(item, target.id);
   // Weighty Containers refuses an overflowing container in its own words; the tray still shakes.
-  if ((item.actor.items.get(item.id)?.system.container ?? null) !== (target.id ?? null)) shake(app.element.querySelector(`[data-tray="${target.id}"]`));
+  if (target.id && (item.actor.items.get(item.id)?.system.container ?? null) !== (target.id ?? null)) {
+    shake(app.element.querySelector(`[data-tray="${CSS.escape(target.id)}"]`));
+  }
 }

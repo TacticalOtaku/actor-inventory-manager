@@ -4,11 +4,11 @@
 
 import { MODULE_ID } from "../constants.js";
 import { canViewActor, isSupportedActor } from "../core/actor-scope.js";
-import { openActorWindow } from "../ui/actor-window.js";
 import { LOG } from "./logger.js";
 
 /** Action id of the inventory entry in the sheet header menu. */
 const HEADER_ACTION = "aim-inventory";
+let configuredOpenWindow = (actor) => globalThis.ActorInventoryManager?.openWindow?.(actor) ?? null;
 
 /**
  * Check if the application is a primary dnd5e Actor Sheet (Character or NPC)
@@ -78,7 +78,7 @@ export function addInventoryHeaderControl(app, controls) {
     icon: "fa-light fa-shirt",
     label: game.i18n.localize("AIM.sheetButton.label"),
     action: HEADER_ACTION,
-    onClick: () => openActorWindow(app.document ?? app.actor)
+    onClick: () => configuredOpenWindow(app.document ?? app.actor)
   });
 }
 
@@ -171,11 +171,6 @@ function sheetRenderTargets() {
       target: "foundry.applications.sheets.ActorSheetV2.prototype.render",
       proto: globalThis.foundry?.applications?.sheets?.ActorSheetV2?.prototype,
       asyncReturn: true
-    },
-    {
-      target: "foundry.appv1.sheets.ActorSheet.prototype.render",
-      proto: globalThis.foundry?.appv1?.sheets?.ActorSheet?.prototype,
-      asyncReturn: false
     }
   ];
 }
@@ -208,7 +203,8 @@ function installTargetRenderWrapper({ target, proto, asyncReturn }, openWindow) 
 /**
  * Register sheet hooks and keybinding
  */
-export function registerSheetInjectionHooks({ openWindow = openActorWindow } = {}) {
+export function registerSheetInjectionHooks({ openWindow = configuredOpenWindow } = {}) {
+  configuredOpenWindow = openWindow;
   // Every dnd5e actor sheet is an ActorSheetV2, so this hook covers them all; the entry sits in the sheet's ⋮ menu,
   // beside the I key, instead of a button of its own in the header.
   Hooks.on("getHeaderControlsActorSheetV2", addInventoryHeaderControl);

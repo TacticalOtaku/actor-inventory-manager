@@ -1,6 +1,6 @@
 <div class="aim-main" data-flip>
   {{#unless searchTab}}
-  <header class="aim-head">
+  <header class="aim-head" data-key="head">
     <i class="fa-thin fa-dice-d20 aim-head-die" aria-hidden="true"></i>
     <div class="aim-head-bar">
       <div class="aim-title">
@@ -41,7 +41,7 @@
       </div>
     </div>
     {{#if xpOpen}}
-    <div class="aim-xp-card" data-xp-form>
+    <div class="aim-xp-card" data-key="xp-card" data-xp-form>
       <div class="aim-xp-line"><b>{{identity.xp.value}}</b> / {{identity.xp.max}} <span>{{localize "AIM.window.xp.label"}}</span></div>
       <div class="aim-xp-bar"><i style="transform: scaleX({{identity.xpShare}})"></i></div>
       {{#if identity.xp.ready}}<p class="aim-xp-ready">{{localize "AIM.window.xp.readyHint" level=identity.nextLevel}}</p>{{/if}}
@@ -55,7 +55,7 @@
       {{/if}}
     </div>
     {{/if}}
-    <div class="aim-abilities">
+    <div class="aim-abilities" data-key="abilities">
       {{#each abilities}}
       <div class="aim-ability {{#if proficient}}is-prof{{/if}}" data-key="ability-{{key}}">
         <button type="button" class="aim-ability-check" data-action="rollAbility" data-ability="{{key}}" aria-label="{{label}} {{value}} ({{modText}})" data-tooltip="{{@root.abilityHint}}" {{#unless @root.canEdit}}disabled{{/unless}}>
@@ -78,8 +78,8 @@
   {{/unless}}
   <div class="aim-panels" data-drop-label="{{localize "AIM.window.drop.release"}}">
     {{#each tabs}}
-    <section class="aim-panel" data-panel="{{id}}" {{#if @root.searchTab}}data-search-panel{{/if}} role="tabpanel" id="{{@root.windowId}}-panel-{{id}}" aria-labelledby="{{@root.windowId}}-tab-{{id}}" {{#unless active}}hidden{{/unless}}>
-      {{#unless hidden}}
+    <section class="aim-panel" data-panel="{{id}}" {{#if @root.searchTab}}data-search-panel{{/if}} {{#if (eq id @root.preparedTab)}}data-prepared{{/if}} role="tabpanel" id="{{@root.windowId}}-panel-{{id}}" aria-labelledby="{{@root.windowId}}-tab-{{id}}" {{#unless active}}hidden{{/unless}}>
+      {{#if (eq id @root.preparedTab)}}
       {{#if (eq id "equipment")}}{{> "modules/actor-inventory-manager/templates/window/equipment.hbs" @root}}
       {{else if (eq id "features")}}{{> "modules/actor-inventory-manager/templates/window/features.hbs" @root}}
       {{else if (eq id "overview")}}{{#if @root.overview}}{{> "modules/actor-inventory-manager/templates/window/overview.hbs" @root}}{{/if}}
@@ -87,7 +87,7 @@
       {{else if (eq id "effects")}}{{> "modules/actor-inventory-manager/templates/window/effects.hbs" @root}}
       {{else if (eq id "spells")}}{{#if @root.spells}}{{> "modules/actor-inventory-manager/templates/window/spells.hbs" @root}}{{/if}}
       {{/if}}
-      {{/unless}}
+      {{/if}}
     </section>
     {{/each}}
   </div>

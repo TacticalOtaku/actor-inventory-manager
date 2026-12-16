@@ -3,7 +3,7 @@
 A map of the module for anyone extending it, plus the rules that keep its reads
 of the dnd5e data model in one place.
 
-Supported platform: Foundry 14+, dnd5e 5.3.3+, Item Piles 3.3.0+ (optional).
+Supported platform: Foundry 14.371+, dnd5e 6.1.2+, Item Piles 3.4.0+ (optional), Weighty Containers 4.0.0+ (optional).
 Older versions are not supported and there are no compatibility branches for
 them - code targets the current APIs directly (`foundry.applications.*`,
 ApplicationV2 sheets, `game.itempiles.API`).
@@ -95,14 +95,14 @@ one place to update when it moves again. Never inline these reads at a call site
 | Tooltip cards (`system.getCardData()` read into numbers, text and pills; `richTooltip()` of effects and rule pages) | `readCardData` | `integrations/dnd5e.js` |
 | Damage types (`CONFIG.DND5E.damageTypes[key]`: label, `color` as a Foundry `Color`, `reference` page) | `readDamageType` | `integrations/dnd5e.js` |
 | NPC kind and legendary pools (`details.cr`, `details.xp.value`, prepared `details.type.label`, `traits.size`, `resources.legact` / `legres` {max, spent}) | `readNpc` | `integrations/dnd5e.js` |
-| Vehicle window (`details.type`, `traits.keel` / `beam`, `hp.dt` / `mt`, `travel.speeds` in `travel.units`, hold load `attributes.encumbrance.value` against `capacity.cargo`, `crew` / `passengers` {max, value: UUIDs}, `draft.value`, legacy `cargo.crew` / `cargo.passengers`) | `readVehicle` | `integrations/dnd5e.js` |
+| Vehicle window (`details.type`, `traits.keel` / `beam`, `hp.dt` / `mt`, `travel.speeds` in `travel.units`, hold load `attributes.encumbrance.value` against `capacity.cargo` or async `getEncumbrance()` draft capacity, `crew` / `passengers` {max, value: UUIDs}, `draft.value`) | `readVehicle`, `readVehicleCargoCapacity` | `integrations/dnd5e.js` |
 | Items dropped from outside (ADR 0004): `sheet._onDropCreateItems(event, items, "copy")`, `sheet._onDropItemContainer(event, item, container)`, fallback `createWithContents` + `createDocuments({ keepId: true })`; a spell kept a spell through `onDropCreate`; the sheet's `unsupportedItemTypes` | `createDroppedItems`, `createDroppedSpell`, `sheetUnsupportedTypes` | `integrations/dnd5e.js` |
 | Skills and tools (`prof.multiplier` in effect, total, passive) | `readSkills`, `readTools` | `integrations/dnd5e.js` |
 | Defenses (`traits.dr/di/dv/ci` with custom entries, `traits.dm.amount`) | `readDefenses` | `integrations/dnd5e.js` |
-| Passive scores, senses (`attributes.senses.ranges`, moved in 5.3), armor, weapons, languages (`labels`, telepathy) | `readSenses` | `integrations/dnd5e.js` |
+| Passive scores, senses (`attributes.senses.ranges`), movement (`attributes.movement.speeds`), armor, weapons, languages (`labels`, telepathy) | `readSenses`, `readRail` | `integrations/dnd5e.js` |
 | Characteristics, personality and biography as stored (`_source.system.details`) | `readBiography` | `integrations/dnd5e.js` |
 
-Shapes handled (dnd5e 5.3.3):
+Shapes handled (dnd5e 6.1.2):
 
 - **Attunement** — `system.attunement` is the *requirement*
   (`"" | "required" | "optional"`) and `system.attuned` is the boolean state.
@@ -323,8 +323,6 @@ UUID, opened from the ⋮ menu of any `ActorSheetV2` and the `I` key, or directl
 | Window menus: which entries show and where groups part (both entry shapes) | `scripts/core/menu.js`; item and activity menus with dnd5e's keys and hooks in `scripts/ui/equipment.js` |
 | Drops from outside the actor: resolve item, folder, effect or actor, `dropActorSheetData`, copy or move, spells by tab, refusals at the drop point, «Новое» and the landing flash | `scripts/ui/external-drop.js`, bound in `scripts/ui/inventory-drag.js` |
 | Pure drop rules: copy, move or refuse, unsupported types, spell or scroll, received before a move deletes | `scripts/core/external-drop.js` |
-| 1.9 → 2.0 world migration (ADR 0005): on the single active GM, world and unlinked token actors, world presets, open trades, the GM's report and «Повторить миграцию»; every client's 1.9 theme and accent | `scripts/foundry/migration.js` |
-| Pure migration tables: legacy slots, quick slots to favorites, presets and own dolls, trades to cancel, look, the report | `scripts/core/migration.js` |
 | Pure scene rules: which type has a scene, multi-type parts, how a motion level plays it | `scripts/core/damage-scenes.js` |
 
 ### Theme, accent, density, motion
@@ -347,8 +345,7 @@ reach 4.5:1 on all four surfaces in both themes.
 
 Personal settings live in the window's own drawer, not in Foundry's settings window (#17): `windowTheme`,
 `windowAccent`, `windowDensity`, `hiddenRailBlocks` and `hiddenTabs` use scope `user` and follow the player;
-`motionLevel` and `useWebFonts` use scope `client`. The 1.x `theme` and `accent` client settings stay registered,
-hidden, for the 2.0 migration (ADR 0005).
+`motionLevel` and `useWebFonts` use scope `client`.
 
 ### Layout
 
@@ -394,7 +391,7 @@ Two constraints, both learned the hard way:
 `npm test` runs the Node test runner over `tests/`. Everything under `core/`
 (including the actor window rules) and the pure helpers in `integrations/dnd5e.js` are testable without Foundry;
 `theme-contrast.test.js` checks the theme tokens;
-new data-model helpers should arrive with a test that pins the dnd5e 5.3.3 data
+new data-model helpers should arrive with a test that pins the dnd5e 6.1.2 data
 shape.
 
 ## Local development
@@ -411,8 +408,8 @@ validates `module.json` and writes `dist/actor-inventory-manager-v<version>.zip`
 
 `trade/commands.js` owns the request queue, authorization, status transitions, persisted trade state, receipts,
 settlement and recovery. `trade/service.js` is the Foundry adapter: User-flag transport, subscriptions, invitations
-and inventory hook guards. It retains the existing exports, so UI, migration and other callers keep their interface.
-Migration cancellation enters the same queue as user requests. Adapters never interpret handler completion flags or
+and inventory hook guards. It retains the existing exports, so UI and other callers keep their interface.
+Adapters never interpret handler completion flags or
 choose when a trade state should be saved.
 
 The lifecycle persists its lock before capturing the private journal, and its journal pointer before any debit.
@@ -432,7 +429,7 @@ unchanged; no saved-data migration is introduced.
 `tests/trade-service.test.js` exercises the lifecycle through the same exported processor as the Foundry adapter,
 with in-memory Foundry documents and injected persistence/authority failures. Tests cover request replay,
 confirmation, gifts, preparation failures, journal-pointer acknowledgement, rollback, missing/corrupt snapshots,
-partial restoration, terminal-save ambiguity, cleanup failure, coordinator handoff and migration/request ordering.
+partial restoration, terminal-save ambiguity, cleanup failure and coordinator handoff.
 
 ### Inline drafts
 

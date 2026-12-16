@@ -183,9 +183,8 @@ export class SettingsController {
   }
 
   async setAndRefresh(key, value) {
+    // Every drawer-managed setting triggers REFRESH_HOOK via onChange, coalesced by WindowRenderQueue.
     await game.settings.set(MODULE_ID, key, value);
-    // The settings' onChange redraws every window; the drawer of this one refreshes too.
-    await this.app.render({ parts: ["drawer"] });
   }
 
   async toggleListed(key, id, hide) {
@@ -236,7 +235,7 @@ export class SettingsController {
       } else {
         this.applyRootState();
       }
-      return this.app.render({ parts: ["drawer"] });
+      return;
     }
     await this.setAndRefresh(key, value);
   }
@@ -253,10 +252,10 @@ export class SettingsController {
 
   async confirmReset() {
     this.askReset = false;
-    for (const [key, value] of Object.entries(SETTINGS_DEFAULTS)) {
-      await game.settings.set(MODULE_ID, key, value);
-    }
-    await this.app.render({ parts: ["drawer"] });
+    const changed = Object.entries(SETTINGS_DEFAULTS)
+      .filter(([key, value]) => JSON.stringify(getSetting(key)) !== JSON.stringify(value));
+    if (!changed.length) return this.app.render({ parts: ["drawer"] });
+    await Promise.all(changed.map(([key, value]) => game.settings.set(MODULE_ID, key, value)));
   }
 
   collapse() {

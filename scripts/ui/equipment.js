@@ -6,14 +6,15 @@ import { MODULE_ID } from "../constants.js";
 import { isItemAttuned, itemRequiresAttunement } from "../core/attunement.js";
 import { LIST_FILTERS, SORTS, VIEWS, VIEW_ICONS, goldParts, groupInventory, loadBand, showsCharges, trayFolded, trayPeek } from "../core/inventory.js";
 import { computeActorEncumbrance, getSystemWeightUnit } from "../core/weight-calculator.js";
-import { concealsDetails, getDnd5eConfig, hasPreparationToggle, readCoins, readContainerCapacity, readInventory, readSpellbook, resolveItemUses, unitAbbreviation } from "../integrations/dnd5e.js";
+import { concealsDetails, getDnd5eConfig, hasPreparationToggle, readCoins, readContainerCapacity, readInventory, readItemTags, readSpellEntry, resolveItemUses, unitAbbreviation } from "../integrations/dnd5e.js";
 import { castable, ready } from "../core/spellbook.js";
-import { usableActivities } from "../integrations/midi-qol.js";
+import { resolveUsableActivities } from "../integrations/midi-qol.js";
 import { computeActorCurrency, dropOnGround, groundToken, isItemPilesActive, readPilesCurrencies } from "../integrations/item-piles.js";
 import { canDropOnGround } from "../core/external-drop.js";
 import { isPhysicalItem } from "../core/item-classifier.js";
 import { getContainerLoad, getContainerWeightReductionPct, isWeightyContainersActive } from "../integrations/weighty-containers.js";
 import { t, unwrapSecrets } from "./html.js";
+import { countText } from "./motion.js";
 import { playBurst } from "./bursts.js";
 import { menuLayout } from "../core/menu.js";
 import { isTradeLocked } from "../trade/service.js";
@@ -35,10 +36,10 @@ const typeLabel = (type) => t(CONFIG.Item.typeLabels?.[type] ?? type);
  */
 export async function buildEquipmentContext(actor, state) {
   const { prefs, narrowed } = state;
-  const entries = readInventory(actor);
+  const unit = getSystemWeightUnit();
+  const entries = readInventory(actor, { unit });
   const coins = readCoins(actor);
   const abbr = Object.fromEntries(coins.map((coin) => [coin.key, coin.abbr]));
-  const unit = getSystemWeightUnit();
   const unitLabel = unitAbbreviation("weightUnits", unit);
   const { sections, containers, count } = groupInventory(entries, { query: state.query, filters: prefs.filters, sort: prefs.sort, locale: game.i18n.lang });
 
@@ -71,7 +72,8 @@ export async function buildEquipmentContext(actor, state) {
     };
   };
   const wc = isWeightyContainersActive();
-  const total = entries.filter((e) => e.type === "container").length;
+  let total = 0;
+  for (const e of entries) if (e.type === "container") total++;
   let anyOpen = false;
   const tray = async ({ entry, contents, trays }) => {
     const [load, nested] = await Promise.all([
@@ -115,7 +117,7 @@ export async function buildEquipmentContext(actor, state) {
     rulesButton: wc && game.user.isGM,
     containersCollapsed: state.collapsed.has("container"),
     ...purseContext(actor, coins, state),
-    load: loadContext(actor, unitLabel)
+    load: loadContext(actor, unitLabel, unit)
   };
 }
 
@@ -158,9 +160,9 @@ function purseContext(actor, coins, { canEdit, coinEditing, coinDraft }) {
 }
 
 /** Carried weight against capacity from system.attributes.encumbrance; hidden without an encumbrance rule and for vehicles. */
-function loadContext(actor, unitLabel) {
+function loadContext(actor, unitLabel, unit = getSystemWeightUnit()) {
   if (actor.type === "vehicle") return null;
-  const enc = computeActorEncumbrance(actor);
+  const enc = computeActorEncumbrance(actor, { unit });
   if (enc.rule === "none" || !enc.max) return null;
   const share = (n) => Math.min(1, Math.max(0, n / enc.max)).toFixed(3);
   return {
@@ -187,10 +189,10 @@ export async function buildItemDetail(item, { canEdit }) {
   const description = raw
     ? unwrapSecrets(await foundry.applications.ux.TextEditor.implementation.enrichHTML(raw, { relativeTo: item, rollData: item.getRollData?.(), secrets: item.isOwner }))
     : "";
-  // The player picks among the activities dnd5e allows; midi-qol's automation-only ones stay with midi.
-  const activities = usableActivities(item);
+  // The player picks among the activities dnd5e allows; midi-qol's automation-only ones and async hooks run cleanly.
+  const activities = await resolveUsableActivities(item);
   // The owner's casting classes decide whether a spell is known (no Prepare) or must be prepared to cast.
-  const spell = item.type === "spell" ? readSpellbook({ items: [item], spellcastingClasses: item.actor?.spellcastingClasses })[0] : null;
+  const spell = item.type === "spell" ? readSpellEntry(item) : null;
   return {
     description,
     canEdit,
@@ -219,7 +221,7 @@ export function buildInspector(item, detail) {
     .filter(Boolean)
     .map((label) => game.i18n.localize(label));
   const concealed = concealsDetails(item);
-  const rarity = concealed ? "" : item.system.rarity ?? "";
+  const rarity = concealed ? "" : item.system?.rarity ?? (item.system?.rarities?.size ? [...item.system.rarities][0] : "");
   return {
     id: item.id,
     name: item.name,
@@ -230,7 +232,7 @@ export function buildInspector(item, detail) {
     typeLabel: item.type === "spell"
       ? [item.system.level ? t("AIM.window.spells.circle", { level: item.system.level }) : t("AIM.window.spells.cantrips"), item.labels?.school].filter(Boolean).join(" · ")
       : typeLabel(item.type),
-    tags: readInventory({ items: [item] })[0]?.tags ?? [],
+    tags: readItemTags(item),
     usesText: concealed ? "" : uses.usesDisplay,
     recovery: recovery.join(", "),
     detail
@@ -275,7 +277,7 @@ export function itemMenuEntries(item, actions) {
       callback: () => dropOnGround(item)
     },
     {
-      name: "DND5E.ConcentrationBreak", icon: icon("eye-slash"), group: "state",
+      name: "DND5E.CONCENTRATION.Action.Break.Full", icon: icon("eye-slash"), group: "state",
       condition: () => Boolean(actor?.concentration?.items?.has(item)), callback: () => actor.endConcentration(item)
     },
     {
@@ -478,7 +480,15 @@ export function playEquipmentChanges(element, prev, motion) {
     playBurst(element, coin?.querySelector("i, img") ?? coin, "coin");
   }
   const total = element.querySelector("[data-coin-total]");
-  if (total && Number.isFinite(prev.total) && prev.total !== next.total) countTo(total, prev.total, next.total);
+  if (total && Number.isFinite(prev.total) && prev.total !== next.total) {
+    const finalText = total.textContent;
+    const suffix = finalText.replace(/^[\d.,\s]+/, "");
+    countText(total, prev.total, next.total, {
+      duration: 500,
+      format: (v) => `${v.toFixed(2)} ${suffix}`.trim(),
+      onDone: () => { total.textContent = finalText; }
+    });
+  }
   if (prev.tier && next.tier && prev.tier !== next.tier) pulse(element.querySelector("[data-load]"), "is-cross");
   for (const [id, quantity] of Object.entries(next.quantities)) {
     if (id in prev.quantities && prev.quantities[id] !== quantity) pulse(element.querySelector(`[data-item-id="${CSS.escape(id)}"] > [data-row] .aim-qty b`), "is-numpop");
@@ -494,17 +504,4 @@ function pulse(el, cls) {
   void el.offsetWidth;
   el.classList.add(cls);
   el.addEventListener("animationend", () => el.classList.remove(cls), { once: true });
-}
-
-function countTo(el, from, to) {
-  const text = el.textContent;
-  const suffix = text.replace(/^[\d.,\s]+/, "");
-  const start = performance.now();
-  const step = (now) => {
-    const k = Math.min(1, (now - start) / 500);
-    el.textContent = `${(from + (to - from) * (1 - (1 - k) ** 3)).toFixed(2)} ${suffix}`.trim();
-    if (k < 1) requestAnimationFrame(step);
-    else el.textContent = text;
-  };
-  requestAnimationFrame(step);
 }

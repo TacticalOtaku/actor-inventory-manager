@@ -5,7 +5,7 @@
 
 export const TIP_TIMING = Object.freeze({ open: 400, nested: 300, close: 200, pinHold: 1200 });
 export const TIP_MAX_DEPTH = 4;
-export const TIP_MAX_PINNED = 6;
+const TIP_MAX_PINNED = 6;
 
 /** A top card opens after a pause, at once while another top card is open; a link inside a card waits less. */
 export function openDelay({ inCard, liveTop }) {

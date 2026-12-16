@@ -84,12 +84,6 @@
       </div>
     </div>
     {{/each}}
-    {{#if rail.vehicle.legacy.length}}
-    <div class="aim-crew-group">
-      <div class="aim-rail-title"><span>{{localize "AIM.window.crew.noActor"}}</span></div>
-      {{#each rail.vehicle.legacy}}<div class="aim-crew-row"><span>{{name}} × {{quantity}}</span><small>{{kindLabel}}</small></div>{{/each}}
-    </div>
-    {{/if}}
   </div>
   {{/if}}
 

@@ -71,14 +71,26 @@ export function extractActorVitals(actor) {
   const background = details.background?.name ?? details.background ?? "";
   const level = details.level ?? (actor.type === "npc" ? details.cr ?? "" : "");
 
-  // Movement speed string
+  // Movement speed string (`dnd5e` 6.x stores speeds under `movement.speeds.<key>`)
   const speeds = [];
+  const movementTypes = getDnd5eConfig().movementTypes ?? {};
+  const speedMap = movement.speeds ?? {};
+  const walkSpeed = speedMap.walk ?? movement.walk;
   const speedUnit = unitAbbreviation("movementUnits", movement.units || "ft");
-  if (movement.walk) speeds.push(`${movement.walk} ${speedUnit}`);
-  for (const [mode, label] of [["fly", "Fly"], ["swim", "Swim"], ["climb", "Climb"], ["burrow", "Burrow"]]) {
-    if (movement[mode]) speeds.push(`${localizeOr(`AIM.vitals.movement.${mode}`, label)} ${movement[mode]} ${speedUnit}`);
+  if (walkSpeed) speeds.push(`${walkSpeed} ${speedUnit}`);
+  const seenModes = new Set(["walk"]);
+  for (const [mode, fallback] of [["fly", "Fly"], ["swim", "Swim"], ["climb", "Climb"], ["burrow", "Burrow"]]) {
+    seenModes.add(mode);
+    const val = speedMap[mode] ?? movement[mode];
+    if (val) speeds.push(`${localizeOr(`AIM.vitals.movement.${mode}`, fallback)} ${val} ${speedUnit}`);
   }
-  const speedDisplay = speeds.length > 0 ? speeds.join(", ") : `${movement.walk ?? 30} ${speedUnit}`;
+  for (const [mode, val] of Object.entries(speedMap)) {
+    if (seenModes.has(mode) || !val) continue;
+    const cfg = movementTypes[mode];
+    const label = typeof cfg === "string" ? cfg : cfg?.label ?? mode;
+    speeds.push(`${localizeOr(label, label)} ${val} ${speedUnit}`);
+  }
+  const speedDisplay = speeds.length > 0 ? speeds.join(", ") : `${walkSpeed ?? 30} ${speedUnit}`;
   const hpValue = num(hp.value, 0);
   const hpMax = num(hp.max, 0);
   const hpTemp = num(hp.temp, 0);
@@ -107,7 +119,7 @@ export function extractActorVitals(actor) {
     ac,
     init: init >= 0 ? `+${init}` : `${init}`,
     speed: speedDisplay,
-    speedWalk: num(movement.walk, 30),
+    speedWalk: num(walkSpeed, 30),
     speedUnit,
     passives: {
       perception: passivePerception,
@@ -237,7 +249,7 @@ export function readRail(actor) {
       armorName: attributes.ac?.equippedArmor?.name ?? null
     },
     init: num(attributes.init?.total, 0),
-    speed: num(movement.walk, 0),
+    speed: num(movement.speeds?.walk ?? movement.walk, 0),
     speedUnit: unitAbbreviation("movementUnits", movement.units || "ft"),
     prof: num(attributes.prof, 0),
     inspiration: Boolean(attributes.inspiration),

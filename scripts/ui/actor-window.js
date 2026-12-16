@@ -26,6 +26,7 @@ import { OVERVIEW_TEMPLATES, hasOverview } from "./overview.js";
 import { REST_HOOK, holdRestored, playLongRest } from "./rail.js";
 import { SPELL_TEMPLATES } from "./spells.js";
 import { bindTooltips, releaseTooltips } from "./tooltips.js";
+import { observeBodyTheme } from "./theme-root.js";
 import { TradePanel } from "./trade.js";
 import { EFFECTS_OVERVIEW_ACTIONS, EffectsOverviewController } from "./window/effects-overview-controller.js";
 import { EQUIPMENT_ACTIONS, EquipmentController } from "./window/equipment-controller.js";
@@ -112,7 +113,7 @@ export class ActorWindow extends WindowBase {
         ui.notifications?.warn(t(`AIM.notifications.${saved ? "inlineEditRefreshFailed" : "inlineEditFailed"}`));
       }
     });
-    this._effectsStale = false;
+    this._staleTabs = new Set(SHEET_TABS);
     this._hooks = [];
     this._redraws = new WindowRenderQueue({
       parts: Object.keys(this.constructor.PARTS),
@@ -171,7 +172,9 @@ export class ActorWindow extends WindowBase {
       if (inspector) context.inspector = item ? this._equipment.buildInspector(item, detail) : null;
       if (context.searchTab) {
         context.tabs = [{ id: searchTab }];
+        context.preparedTab = searchTab;
         await this.#prepareLists(context, detail, [searchTab]);
+        this._staleTabs.delete(searchTab);
         return context;
       }
       if (main) await this.#prepareMain(context, detail);
@@ -191,7 +194,7 @@ export class ActorWindow extends WindowBase {
       });
     }
     if (rail) {
-      Object.assign(context, this._rail.buildRailContext({ hasSpells }));
+      Object.assign(context, await this._rail.buildRailContext({ hasSpells }));
       context.identity ??= this._rail.buildIdentity();
       context.hpEditing = this.hpEditing;
       context.hpDraft = this.hpDraft;
@@ -199,8 +202,8 @@ export class ActorWindow extends WindowBase {
       context.linkEffects = !hidden.includes("effects");
       if (context.blocks.favorites) context.favorites = await this._spells.buildFavoritesContext();
     }
-    const showEffects = main && !hidden.includes("effects");
-    if (showEffects) this._effectsStale = false;
+    const showEffects = main && !context.searchTab && this.tab === "effects" && !hidden.includes("effects");
+    if (showEffects) this._staleTabs.delete("effects");
     if (showEffects || context.blocks?.effects) {
       context.effects = await this._effects.buildEffectsContext({ tab: showEffects, rail: Boolean(context.blocks?.effects) });
     }
@@ -220,17 +223,23 @@ export class ActorWindow extends WindowBase {
     context.missingTabs = this.#missingTabs(context.hasSpells, counts.features);
     const shown = visibleTabs({ hidden: getSetting("hiddenTabs") ?? [], missing: context.missingTabs });
     this.tab = fallbackTab(this.tab, shown);
+    context.preparedTab = this.tab;
     context.tabs = SHEET_TABS.map((id) => ({
-      id, label: this.#tabLabel(id), count: counts[id] || "", hidden: !shown.includes(id), active: id === this.tab
+      id,
+      label: this.#tabLabel(id),
+      count: counts[id] || "",
+      hidden: !shown.includes(id),
+      active: id === this.tab
     }));
     Object.assign(context, this._rail.buildHeaderContext());
     context.prepWarning = this._spells.prepWarning();
-    if (shown.includes("overview")) context.overview = this._effects.buildOverviewContext();
-    const [, bio] = await Promise.all([
-      this.#prepareLists(context, detail, shown),
-      shown.includes("biography") ? this._effects.buildBiographyContext() : null
-    ]);
-    context.bio = bio;
+    context.bio = null;
+    if (this.tab === "overview") context.overview = this._effects.buildOverviewContext();
+    else if (this.tab === "biography") context.bio = await this._effects.buildBiographyContext();
+    else if (this.tab === "equipment" || this.tab === "spells" || this.tab === "features") {
+      await this.#prepareLists(context, detail, [this.tab]);
+    }
+    this._staleTabs.delete(this.tab);
   }
 
   async #prepareLists(context, detail, shown) {
@@ -289,10 +298,22 @@ export class ActorWindow extends WindowBase {
     }
   }
 
+  #markTabsStale(tabs = SHEET_TABS) {
+    for (const tab of tabs) this._staleTabs.add(tab);
+  }
+
   #registerDocumentHooks() {
-    const rerender = () => this._redraws.enqueue();
+    const rerender = () => {
+      this.#markTabsStale();
+      this._redraws.enqueue();
+    };
     const mine = (doc) => [doc, doc?.parent, doc?.parent?.parent].some((d) => d?.uuid === this.actorKey);
-    this.#hook("updateActor", (actor, changes) => mine(actor) && this._redraws.enqueue(actor === this.actor ? partsForActorChange(changes) : null));
+    this.#hook("updateActor", (actor, changes) => {
+      if (!mine(actor)) return;
+      const parts = actor === this.actor ? partsForActorChange(changes) : null;
+      if (!parts || parts.includes("main")) this.#markTabsStale();
+      this._redraws.enqueue(parts);
+    });
     this.#hook("deleteActor", (actor) => actor?.uuid === this.actorKey && this.close());
     this.#hook("deleteToken", (token) => this.actorKey.startsWith(`${token.uuid}.`) && this.close());
     this.#hook("deleteScene", (scene) => this.actorKey.startsWith(`${scene.uuid}.`) && this.close());
@@ -302,14 +323,18 @@ export class ActorWindow extends WindowBase {
         if (!mine(effect)) return;
         const parts = partsForEffectChange({
           onActor: effect.parent === this.actor,
-          changes: effect.system?.changes ?? effect.changes ?? [],
+          changes: effect.system?.changes ?? [],
           statuses: [...(effect.statuses ?? [])]
         }, this.tab);
-        if (parts && !parts.includes("main")) this._effectsStale = true;
+        if (!parts) this.#markTabsStale();
+        else if (!parts.includes("main")) this._staleTabs.add("effects");
         this._redraws.enqueue(parts);
       });
     }
-    this.#hook(REFRESH_HOOK, (parts) => this._redraws.enqueue(parts));
+    this.#hook(REFRESH_HOOK, (parts) => {
+      if (!parts || parts.includes("main")) this.#markTabsStale();
+      this._redraws.enqueue(parts);
+    });
     this.#hook(TRADE_HOOK, (state) => this._tradeCtrl.onTradeHook(state));
     this.#hook(CONTAINER_RULES_HOOK, rerender);
     this.#hook("dnd5e.createActivityTemplate", (activity) => activity?.actor?.uuid === this.actorKey && this._spells.awaitTemplate());
@@ -318,11 +343,10 @@ export class ActorWindow extends WindowBase {
   }
 
   #bindObservers() {
-    this._bodyObserver = new MutationObserver(() => {
+    this._bodyObserver = observeBodyTheme(() => {
       this._settings.applyRootState();
       if (this.element?.classList.contains("is-settings")) this.render({ parts: ["drawer"] });
     });
-    this._bodyObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     this._reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
     this._onReducedMotion = () => this.render({ parts: ["drawer"] }).then(() => this._settings.applyRootState());
     this._reducedMotion?.addEventListener("change", this._onReducedMotion);
@@ -433,7 +457,23 @@ export class ActorWindow extends WindowBase {
       } else if (prior) {
         const state = {};
         this._preSyncPartState("main", result.main, prior, state);
-        morph(prior, result.main);
+        const head = result.main.querySelector(":scope > .aim-head");
+        const tabs = result.main.querySelector(":scope > .aim-tabs");
+        const prepared = result.main.querySelector(":scope > .aim-panels > .aim-panel[data-prepared]");
+        if (head && tabs && prepared) {
+          const curHead = prior.querySelector(":scope > .aim-head");
+          const curTabs = prior.querySelector(":scope > .aim-tabs");
+          if (curHead) morph(curHead, head);
+          if (curTabs) morph(curTabs, tabs);
+          const targetId = prepared.dataset.panel;
+          prepared.removeAttribute("data-prepared");
+          for (const candidate of prior.querySelectorAll(":scope > .aim-panels > .aim-panel")) {
+            if (candidate.dataset.panel === targetId) morph(candidate, prepared);
+            candidate.hidden = candidate.dataset.panel !== this.tab;
+          }
+        } else {
+          morph(prior, result.main);
+        }
         this._syncPartState("main", prior, prior, state);
         delete result.main;
       }
@@ -468,7 +508,8 @@ export class ActorWindow extends WindowBase {
     if (main) {
       this.moveInk();
       this._equipment.afterRender();
-      styleScItemRows(this.element, this.actor);
+      const panel = this.element.querySelector(`[data-panel="${this.tab}"]`);
+      if (panel) styleScItemRows(panel, this.actor);
       this._equipment.playLanding();
     }
     if (options.parts.includes("trade")) this._tradeCtrl.afterRender();
@@ -560,7 +601,7 @@ export class ActorWindow extends WindowBase {
     if (this.element.dataset.layout === "compact") this._settings.expand();
     if (tab === this.tab) return true;
     this.tab = tab;
-    if (tab === "effects" && this._effectsStale) this._redraws.request(["main"]);
+    if (this._staleTabs.has(tab)) this._redraws.request(["main"]);
     for (const button of this.element.querySelectorAll(".aim-tab")) {
       const active = button.dataset.tab === tab;
       button.setAttribute("aria-selected", String(active));
@@ -580,6 +621,7 @@ export class ActorWindow extends WindowBase {
   }
 
   renderTrade() {
+    this._staleTabs.add("equipment");
     this._redraws.request(["trade", "main"]);
   }
 

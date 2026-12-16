@@ -4,7 +4,6 @@ import { describe, it } from "node:test";
 import {
   ACCENTS,
   DEFAULT_ACCENT,
-  accentFromLegacy,
   effectiveMotion,
   fallbackTab,
   layoutForWidth,
@@ -17,7 +16,6 @@ import {
   railBlocksFor,
   resolveTheme,
   sheetMenuEntries,
-  themeFromLegacy,
   visibleTabs
 } from "../scripts/core/actor-window.js";
 
@@ -63,19 +61,6 @@ describe("theme and accent", () => {
     assert.equal(DEFAULT_ACCENT, "brass");
     assert.equal(normalizeAccent("frost"), "frost");
     assert.equal(normalizeAccent("peach"), "brass");
-  });
-
-  it("maps the ten 1.x hues to the nearest named accent (#17)", () => {
-    const map = { amber: "brass", peach: "embers", rose: "rose", orchid: "rose", lavender: "arcane", periwinkle: "arcane", sage: "forest", mint: "forest", azure: "frost", steel: "frost" };
-    for (const [old, name] of Object.entries(map)) assert.equal(accentFromLegacy(old), name, old);
-    assert.equal(accentFromLegacy(undefined), "brass");
-  });
-
-  it("maps the 1.x theme values", () => {
-    assert.equal(themeFromLegacy("dark"), "night");
-    assert.equal(themeFromLegacy("light"), "parchment");
-    assert.equal(themeFromLegacy("auto"), "auto");
-    assert.equal(themeFromLegacy(undefined), "night");
   });
 });
 

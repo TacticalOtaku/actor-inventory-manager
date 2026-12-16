@@ -13,7 +13,7 @@ const LEVEL_WEIGHTS = {
   trace: 5
 };
 
-export class Logger {
+class Logger {
   constructor(moduleId = MODULE_ID) {
     this.prefix = `[${moduleId}]`;
     this.level = "info";

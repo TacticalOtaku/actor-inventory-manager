@@ -6,9 +6,7 @@ export const MODULE_ID = "actor-inventory-manager";
 
 export const FLAGS = Object.freeze({
   SLOT: "slot",
-  LOCKED_BY_2H: "lockedBy2H",
   EQUIPPED_AT: "equippedAt",
-  QUICK_SLOT: "quickSlot",
   TEMPLATE_ID: "paperdollTemplateId",
   CUSTOM_TEMPLATE: "paperdollCustomTemplate",
   TRADE_NEW: "tradeNew",
@@ -35,6 +33,13 @@ export const TEMPLATE_PRESETS = Object.freeze({
   AIRSHIP: "airship",
   AIRSHIP_RIG: "airshipRig"
 });
+
+const RESERVED_TEMPLATE_SET = new Set([...Object.values(TEMPLATE_PRESETS), "custom"]);
+
+/** Is this id reserved by a built-in preset (or the per-actor "custom" marker)? */
+export function isReservedTemplateId(templateId) {
+  return RESERVED_TEMPLATE_SET.has(templateId);
+}
 
 /** The illustrations a doll preset can stand on. */
 export const FIGURES = Object.freeze(["human", "beast", "wagon", "ship", "airship"]);

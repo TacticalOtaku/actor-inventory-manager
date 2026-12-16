@@ -20,13 +20,13 @@
       {{#each spells.views}}<button type="button" data-action="listView" data-tab="spells" data-view="{{id}}" aria-pressed="{{active}}" aria-label="{{label}}" data-tooltip="{{label}}"><i class="fa-light {{icon}}"></i></button>{{/each}}
     </div>
   </div>
-  <div class="aim-filters aim-spell-filters">
+  <div class="aim-filters aim-spell-filters" data-key="filters">
     {{#each spells.filters}}<button type="button" class="aim-chip {{#if on}}is-on{{/if}}" data-action="listFilter" data-tab="spells" data-filter="{{id}}" aria-pressed="{{on}}">{{label}}</button>{{/each}}
   </div>
   {{> "modules/actor-inventory-manager/templates/window/list-results.hbs" spells}}
 
   {{#if spells.tracks.length}}
-  <div class="aim-slot-tracks">
+  <div class="aim-slot-tracks" data-key="tracks">
     {{#each spells.tracks}}
     <div class="aim-slot-track {{#if pact}}is-pact{{/if}}" {{#if @root.canFavorite}}draggable="true" data-fav-type="slots" data-fav-key="{{key}}" data-tooltip="{{localize "AIM.window.favorites.dragSlots"}}"{{/if}}>
       <b>{{label}}</b>

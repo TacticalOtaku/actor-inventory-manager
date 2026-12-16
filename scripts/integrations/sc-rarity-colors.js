@@ -25,10 +25,14 @@ export function isScRarityColorsActive() {
 export function styleScItemRows(root, actor) {
   const styleItemRow = isScRarityColorsActive() ? globalThis.game.modules.get(SC_MODULE_ID).api?.styleItemRow : null;
   if (typeof styleItemRow !== "function") return;
-  for (const row of root.querySelectorAll('[data-panel="equipment"] [data-item-id] > [data-row], [data-panel="spells"] [data-item-id] > [data-row]')) {
+  const panel = root?.dataset?.panel;
+  const rows = panel
+    ? (panel === "equipment" || panel === "spells" ? root.querySelectorAll("[data-item-id] > [data-row]") : [])
+    : root.querySelectorAll('[data-panel="equipment"] [data-item-id] > [data-row], [data-panel="spells"] [data-item-id] > [data-row]');
+  for (const row of rows) {
     const item = actor.items.get(row.parentElement.dataset.itemId);
     try {
-      if (item) styleItemRow(row, item, { imageSelector: ".aim-tile" });
+      if (item) styleItemRow(row, item, { imageSelector: ".aim-tile > img" });
     } catch (error) {
       LOG.debug("SC - Item Rarity Colors could not style a row", error);
     }
@@ -40,7 +44,7 @@ export function styleScItemRows(root, actor) {
  * @param {string} color
  * @returns {string} e.g. "211, 84, 0"
  */
-export function hexToRgb(color) {
+function hexToRgb(color) {
   const fallback = "127, 140, 141";
   if (!color || typeof color !== "string") return fallback;
   const value = color.trim();
@@ -64,7 +68,7 @@ export function hexToRgb(color) {
  * @param {string} rarity
  * @returns {string}
  */
-export function normalizeRarityKey(rarity) {
+function normalizeRarityKey(rarity) {
   if (!rarity || typeof rarity !== "string") return "common";
   const trimmed = rarity.trim().toLowerCase();
 
@@ -100,16 +104,16 @@ function readScRaritySetting(rarity, field) {
   return undefined;
 }
 
-// The colour SC shows most: the icon border when the GM set one; with a gradient its bright second stop (the first is
-// the dark background, as SC's own icon glow uses the second); then the plain item colour and the title colour.
+// The colour SC shows most: icon border (unless borders disabled), bright gradient stop, item colour, then title colour.
 const SC_COLOR_FIELDS = [
-  [["enable-inventory-border-color"], "inventory-border-color"],
-  [["enable-item-color", "gradient-option"], "secondary-item-color"],
-  [["enable-item-color"], "item-color"],
-  [["enable-inventory-title-color"], "inventory-title-color"]
+  [["enable-inventory-border-color"], "inventory-border-color", (read) => read("enable-inventory-borders") !== false],
+  [["enable-item-color", "gradient-option"], "secondary-item-color", (read) => read("enable-inventory-borders") !== false || read("enable-inventory-gradient-effects") !== false],
+  [["enable-item-color"], "item-color", (read) => read("enable-inventory-borders") !== false || read("enable-inventory-gradient-effects") !== false],
+  [["enable-inventory-title-color"], "inventory-title-color", null]
 ];
 function pickScColor(read) {
-  for (const [toggles, field] of SC_COLOR_FIELDS) {
+  for (const [toggles, field, gate] of SC_COLOR_FIELDS) {
+    if (gate && !gate(read)) continue;
     const color = toggles.every((toggle) => read(toggle) === true) ? read(field) : null;
     if (typeof color === "string" && color) return color;
   }

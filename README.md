@@ -10,8 +10,8 @@ Paperdoll, equipment rules, loadouts, spells, features, effects, hover item comp
 
 [![Release](https://img.shields.io/github/v/release/TacticalOtaku/actor-inventory-manager?style=flat-square&label=Release&color=b8860b)](https://github.com/TacticalOtaku/actor-inventory-manager/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/TacticalOtaku/actor-inventory-manager/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/TacticalOtaku/actor-inventory-manager/actions/workflows/ci.yml)
-[![Foundry VTT](https://img.shields.io/badge/Foundry_VTT-v14_%2814.367%29-ff6400?style=flat-square)](https://foundryvtt.com/)
-[![D&D 5e](https://img.shields.io/badge/D%26D_5e-5.3.3%2B-c62828?style=flat-square)](https://github.com/foundryvtt/dnd5e)
+[![Foundry VTT](https://img.shields.io/badge/Foundry_VTT-v14_%2814.371%29-ff6400?style=flat-square)](https://foundryvtt.com/)
+[![D&D 5e](https://img.shields.io/badge/D%26D_5e-6.1.2%2B-c62828?style=flat-square)](https://github.com/foundryvtt/dnd5e)
 [![Languages](https://img.shields.io/badge/Languages-EN_%7C_RU-2e7d32?style=flat-square)](lang/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-3b82f6?style=flat-square)](LICENSE)
 
@@ -29,11 +29,11 @@ In Foundry VTT (Setup → Add-on Modules → Install Module), paste the Manifest
 https://github.com/TacticalOtaku/actor-inventory-manager/releases/latest/download/module.json
 ```
 
-Requirements: Foundry VTT 14 (verified on `14.367`), D&D 5e `5.3.3+`.  
+Requirements: Foundry VTT 14 (`14.371+`), D&D 5e `6.1.2+`.  
 Manual install: download `actor-inventory-manager-v<version>.zip` from [GitHub Releases](https://github.com/TacticalOtaku/actor-inventory-manager/releases/latest) and extract it into `Data/modules/actor-inventory-manager`.
 
-> [!IMPORTANT]
-> **Updating from 1.9:** back up your world first. On the first launch of 2.0+, the GM client runs an additive migration once (quick slots → favorites, custom actor dolls → world presets, open trades cancelled) and whispers a report to the GM. Nothing written by 1.9 is deleted, so worlds can still return to 1.9.x if needed.
+> [!NOTE]
+> Updating from `1.9.x`? Install `2.4.0` first to run the one-time world migration before upgrading to `3.0.0`.
 
 ---
 
@@ -55,7 +55,7 @@ AIM leaves the system or third-party sheet in place. When players open a support
 
 ### Adaptive actor window
 
-- **Supported actors:** Characters, vehicles, and player-owned NPCs. GM-only NPCs and group actors stay on the default sheet.
+- **Supported actors:** Characters, vehicles, and player-owned NPCs. GM-only NPCs, encounters, factions, and group actors stay on the default sheet.
 - **Permissions and tokens:** Observers get a read-only `"View only"` window, while owners and the GM can edit. Unlinked tokens open independent windows keyed by UUID.
 - **Player sheet redirect:** With `Open AIM instead of actor sheet` enabled (on by default), clicking a supported actor, double-clicking its token, or opening a `@UUID` link opens AIM directly for players. GM opens, `LIMITED` actors, groups, and GM NPCs bypass the redirect, and `"Open character sheet"` inside AIM's menu still opens the original sheet.
 - **Width-based layouts:** The window switches layout from its own width: Compact (`< 420 px`, rail only), Narrow (`420–759 px`, top rail strip), Standard (`760–1319 px`, rail and content), and Wide (`≥ 1320 px`, adding the item inspector), with a collapse-to-column button in the header.
@@ -128,10 +128,10 @@ All integrations are optional and detected at runtime; without them, AIM relies 
 | Module | Compatibility | Integration behavior |
 | --- | --- | --- |
 | midi-qol | Optional | Hides automation-only activities from lists and favorites; routes inline HP damage through `dnd5e.preApplyDamage` |
-| Tidy 5e Sheets | `5.3.x` line | Adds the `AIM` entry to Tidy's sheet menu and preserves native drop handling |
-| Item Piles | `3.3.0+` _(with `itempilesdnd5e`)_ | Supports custom currencies and automatic change in trades, `"Give to character"`, and `"Drop on the ground"` |
-| Weighty Containers | `3.5.0+` _(`3.10+` load rules)_ | Delegates container load meters, weight reductions, drop restrictions, and post-trade carried weight |
-| SC - Item Rarity Colors | `3.0.18+` | Applies SC rarity gradients and spell-school colors while keeping row controls and Parchment tags readable |
+| Tidy 5e Sheets | `15.x` line | Adds the `AIM` entry to Tidy's sheet menu and preserves native drop and item type enforcement handling |
+| Item Piles | `3.4.0+` _(with `itempilesdnd5e`)_ | Supports custom currencies, Currency Holders, and automatic change in trades, `"Give to character"`, and `"Drop on the ground"` |
+| Weighty Containers | `4.0.0+` _(`API v3`)_ | Delegates container load meters, weight reductions, drop restrictions, and post-trade carried weight |
+| SC - Item Rarity Colors | `3.0.19+` | Applies SC rarity gradients, borders, unidentified image concealment, and spell-school colors while keeping row controls and Parchment tags readable |
 | libWrapper | `1.12.0+` _(optional)_ | Uses a `MIXED` sheet-open wrapper to coexist with other sheet modules; falls back to direct prototype wrapping when absent |
 
 ---

@@ -201,3 +201,44 @@ it("routes a direct save and Shift-check to the same ability and prevents observ
   assert.equal(app.actor.rollAbilityCheck.mock.callCount(), 1);
   app._onClose({});
 });
+
+it("prepares only the active tab on full main renders and lazily hydrates stale tabs on switch", async () => {
+  const app = window();
+  game.i18n = { localize: (key) => key, format: (key) => key };
+  game.settings.get = (_, key) => ({ hiddenTabs: [], motionLevel: "off" })[key];
+  app.actor.items = [{ type: "spell" }];
+  app.actor.system = { favorites: [] };
+  app.trade.context = () => ({ open: false });
+  app._rail.buildHeaderContext = () => ({});
+  app._spells.prepWarning = () => null;
+  app._equipment.buildDollContext = () => ({});
+  app._equipment.buildContext = async () => ({ ok: true });
+  let spellPrepared = 0;
+  app._spells.buildSpellsContext = () => (++spellPrepared, { count: 1 });
+  app._spells.buildFeaturesContext = () => assert.fail("unexpected features prepare");
+  app._effects.buildOverviewContext = () => assert.fail("unexpected overview prepare");
+  app._effects.buildBiographyContext = () => assert.fail("unexpected bio prepare");
+  app._effects.buildEffectsContext = () => assert.fail("unexpected effects prepare");
+
+  const first = await app._prepareContext({ parts: ["main"] });
+  assert.equal(first.inv.ok, true);
+  assert.equal(first.spells, undefined);
+  assert.equal(first.bio, null);
+  assert.equal(spellPrepared, 0);
+  assert.equal(app._staleTabs.has("equipment"), false);
+  assert.equal(app._staleTabs.has("spells"), true);
+
+  app.element.dataset = { layout: "standard", motion: "off" };
+  app.element.querySelector = (sel) => sel.includes('[data-tab="spells"]') || sel.includes('[data-tab="equipment"]') ? { setAttribute() {}, tabIndex: 0 } : null;
+  app.element.querySelectorAll = () => [];
+  assert.equal(app.switchTo("spells"), true);
+  assert.deepEqual(app.calls, [["main"]]);
+
+  await app._prepareContext({ parts: ["main"] });
+  assert.equal(spellPrepared, 1);
+  assert.equal(app._staleTabs.has("spells"), false);
+
+  assert.equal(app.switchTo("equipment"), true);
+  assert.equal(app.calls.length, 1);
+  app._onClose({});
+});

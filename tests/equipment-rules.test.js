@@ -148,11 +148,11 @@ describe("auto-reconcile setting", () => {
     assert.equal(getActorEquippedMap(actor).size, 0);
   });
 
-  it("leaves an item in a 1.9 attunement or quick slot unplaced (ADR 0005)", () => {
-    const actor = makeActor([weapon("dagger", [], true, "quick1"), weapon("wand", [], true, "attunement2"), weapon("longsword", [], true)]);
+  it("auto-reconciles equipped items whose slot flag no longer matches a slot", () => {
+    const actor = makeActor([weapon("dagger", [], true, "unknownSlot"), weapon("longsword", [], true)]);
     const map = getActorEquippedMap(actor);
-    assert.equal(map.get("mainHand")?.id, "longsword");
-    assert.deepEqual([...map.values()].map((item) => item.id), ["longsword"]);
+    assert.equal(map.get("mainHand")?.id, "dagger");
+    assert.equal(map.get("offHand")?.id, "longsword");
   });
 });
 

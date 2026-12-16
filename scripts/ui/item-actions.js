@@ -19,7 +19,7 @@ export { getActorAttunementMax };
  * @param {Object} actor
  * @returns {boolean}
  */
-export function assertCanEdit(actor) {
+function assertCanEdit(actor) {
   if (canEditActor(actor, game.user)) return true;
   ui.notifications?.warn(game.i18n.localize("AIM.notifications.noPermission"));
   return false;

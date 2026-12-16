@@ -1,6 +1,13 @@
-/** GM-only NPCs are outside this module, even when opened by the GM. */
+const GROUP_ACTOR_TYPES = new Set(["group", "encounter", "faction"]);
+
+/** GM-only NPCs and group-based actors (group, encounter, faction) are outside this module. */
 export function isSupportedActor(actor) {
-  return Boolean(actor && actor.type !== "group" && (actor.type !== "npc" || hasPlayerOwner(actor)));
+  return Boolean(
+    actor
+    && !actor.system?.isGroup
+    && !GROUP_ACTOR_TYPES.has(actor.type)
+    && (actor.type !== "npc" || hasPlayerOwner(actor))
+  );
 }
 
 export function hasPlayerOwner(actor) {

@@ -1,5 +1,39 @@
 # Changelog
 
+## 3.0.0
+
+### Breaking Changes
+- Requires Foundry VTT `14.371` and D&D 5e `6.1.2` or newer. Older Foundry and system versions are no longer supported.
+- Removed legacy API aliases `openInventory`, `toggleInventory`, and `findBestSlotForEquipping`, along with unused flags `FLAGS.LOCKED_BY_2H` and `FLAGS.QUICK_SLOT`. Use `openWindow`, `toggleWindow`, and `findEquipSlot` instead.
+- Removed the one-time `1.9` to `2.0` migration and hidden 1.x theme settings (`theme`, `accent`). Worlds still on 1.9.x should update to `2.4.0` before moving to `3.0.0`.
+- Updated optional integration baselines: Weighty Containers `4.0.0+` and Item Piles `3.4.0+`.
+
+### Added
+- Vehicles with draft creatures now calculate draft cargo capacity asynchronously (`VehicleData#getEncumbrance()`) when no explicit cargo capacity is set.
+- Coin containers marked as Currency Holders in Item Piles (`3.4.0+`) now count toward trade currency totals and transfers.
+- Resolving item activities in details now runs Midi-QOL's async activity selection hook when Midi-QOL is active.
+
+### Changed
+- Encounter, faction, and group actors are excluded from AIM window opens and sheet redirects.
+- Updated active effect inspection, card tooltips, damage/condition displays, multiple rarities (`system.rarities`), and movement speed reads (`movement.speeds`) for D&D 5e `6.1.2`.
+- Restored item, spell, and feature enforcement filtering when Tidy 5e Sheets (`15.x`) leaves `unsupportedItemTypes` empty on NPCs or vehicles.
+- Updated SC - Item Rarity Colors (`3.0.19`) row styling so unidentified icon concealment applies strictly to item artwork while honoring border and gradient settings.
+- Registered equipment enforcement hooks during `init` so blocked item swaps are rejected before Dynamic Active Effects queues effect changes.
+
+### Fixed
+- DOM morphing tracks keyed sections and rows past moved siblings and whitespace instead of rebuilding unaffected elements.
+- Fixed UI notification hooks during spell template placement so wrapped notification methods preserve own property descriptors cleanly, and restored focus outlines on tooltip pin buttons.
+- Prevented concurrent hover-card opens, released dragged tooltip handlers on close, ensured live settings drawer refreshes on theme or accent changes, supported both array and object tab schemas when opening native sheet tabs from the side rail, and escaped special characters in element IDs.
+- Handled aborted animations and detached elements cleanly in counter and long-rest effects, and stopped internal non-item drags or rejected texture loads from breaking overlays or VFX initialization.
+
+### Performance
+- Window tabs now prepare data, render templates, and scan SC - Item Rarity Colors rows lazily for the active tab only, keeping unchanged background tabs across switches.
+- Filtered body class observers to react only to theme scheme and low-performance setting changes.
+- Eliminated full-inventory or full-spellbook wrappers for single-item inspection, duplicate equipped-slot walks for loadout detection, quadratic container filtering on external drops, repeated metric weight setting reads, and oversized idle VFX WebGL renderers.
+
+### Removed
+- Removed ApplicationV1 sheet redirect support, legacy vehicle crew/passenger cargo fields, pre-Foundry 14 effect change and source ID fallbacks, internal-only exports, and unused CSS tokens and localization keys.
+
 ## 2.4.0
 
 ### Added

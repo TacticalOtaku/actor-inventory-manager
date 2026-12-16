@@ -1,7 +1,6 @@
 // Trade lifecycle: one owner for request ordering, authority, state, receipts and recovery.
 import { MODULE_ID } from "../constants.js";
 import { isTradeActor, ownsActor } from "../core/actor-scope.js";
-import { tradesToCancel } from "../core/migration.js";
 import { currencyProfile, tradeError } from "./currencies.js";
 import { changeOffer, confirmOffer, emptyOffer, normalizeOffer, validateStoredOffer } from "./offers.js";
 import { executeTransfer, inventoryChanges } from "./transfer.js";
@@ -10,7 +9,6 @@ import { TradeRecovery } from "./recovery.js";
 import { LOG } from "../foundry/logger.js";
 
 export const TRADE_STATE = "tradeState";
-const REQUEST_FLAG = "tradeRequest";
 const ACTIVE_STATES = ["open", "executing", "recovery"];
 let queue = Promise.resolve();
 
@@ -138,30 +136,6 @@ async function dispatch(state, request, userId, user) {
   if (request.action === "unconfirm") return unconfirmTradeOffer(state, userId, request, side);
   if (request.action === "cancel") return cancelTrade(state, userId, request, side);
   throw tradeError("request");
-}
-
-/** Migration cancellation enters the same queue as user requests. */
-export function cancelOpenTrades() {
-  return enqueue(async () => {
-    assertCoordinator();
-    const state = structuredClone(tradeState());
-    const cancelled = tradesToCancel(state.sessions);
-    if (!cancelled.length) return 0;
-    for (const session of cancelled) {
-      TradeStateMachine.transition(session, "cancelled");
-      delete session.cancelledBy;
-    }
-    await save(state);
-    for (const session of cancelled) {
-      assertCoordinator();
-      for (const user of session.users.map(id => game.users.get(id)).filter(Boolean)) {
-        if (user.getFlag(MODULE_ID, REQUEST_FLAG) !== undefined) await user.unsetFlag(MODULE_ID, REQUEST_FLAG);
-      }
-      assertCoordinator();
-      await ChatMessage.implementation.create({ content: `<p>${game.i18n.localize("AIM.migration.tradeCancelled")}</p>`, whisper: session.users, speaker: { alias: "AIM" } });
-    }
-    return cancelled.length;
-  });
 }
 
 async function startTrade(state, userId, request) {

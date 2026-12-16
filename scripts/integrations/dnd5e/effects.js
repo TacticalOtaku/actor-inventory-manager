@@ -14,7 +14,11 @@ export function readEffects(actor, { isGM = false } = {}) {
   const entries = [];
   for (const effect of actor?.allApplicableEffects?.() ?? []) {
     const item = effect.parent?.documentName === "Item" ? effect.parent : null;
-    if (effect.dependentOrigin?.active === false || (item?.system?.identified === false && !isGM)) continue;
+    if (
+      effect.dependentOrigin?.active === false
+      || (item?.system?.identified === false && !isGM)
+      || (effect.isConcealed && (!isGM || effect.system?.isConcealed))
+    ) continue;
     const remaining = effect.duration?.remaining;
     let source = item?.name ?? "";
     if (!source && effect.origin) {
@@ -50,7 +54,7 @@ export function readEffects(actor, { isGM = false } = {}) {
  */
 export function readEffectChanges(effect, actor) {
   const config = getDnd5eConfig();
-  return [...(effect?.system?.changes ?? effect?.changes ?? [])].map(({ key, type, value }) => {
+  return [...(effect?.system?.changes ?? [])].map(({ key, type, value }) => {
     const parts = String(key).replace(/^system\./, "").split(".");
     let label = null;
     for (let n = parts.length; n > 0 && !label; n--) {
@@ -65,6 +69,15 @@ export function readEffectChanges(effect, actor) {
 }
 
 /**
+ * Return `CONFIG.statusEffects` as an array. dnd5e 6.1.2 replaces Foundry's proxy array with an id-keyed object.
+ * @returns {Object[]}
+ */
+export function listStatusEffects() {
+  const raw = globalThis.CONFIG?.statusEffects;
+  return Array.isArray(raw) ? raw : Object.values(raw ?? {});
+}
+
+/**
  * The statuses the token HUD offers (`CONFIG.statusEffects` without `hud: false`), less exhaustion and
  * concentration, which keep their rail chips; a condition is a non-pseudo entry of `DND5E.conditionTypes`. An
  * actor's condition immunities (`traits.ci`) are marked: such a condition is removed as soon as it is applied.
@@ -73,7 +86,7 @@ export function readStatusEffects(actor) {
   const conditions = getDnd5eConfig().conditionTypes ?? {};
   const immune = new Set(actor?.system?.traits?.ci?.value ?? []);
   const concentrating = globalThis.CONFIG?.specialStatusEffects?.CONCENTRATING ?? "concentrating";
-  return (globalThis.CONFIG?.statusEffects ?? [])
-    .filter((s) => s.hud !== false && s.id !== "exhaustion" && s.id !== concentrating)
+  return listStatusEffects()
+    .filter((s) => s && s.hud !== false && s.id !== "exhaustion" && s.id !== concentrating)
     .map((s) => ({ id: s.id, name: localizeOr(s.name, s.name ?? s.id), img: s.img, condition: Boolean(conditions[s.id] && !conditions[s.id].pseudo), immune: immune.has(s.id) }));
 }

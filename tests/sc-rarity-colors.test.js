@@ -76,6 +76,16 @@ describe("colours SC itself gives (the window keeps its palette otherwise)", () 
     assert.equal(scRarityColor("rare"), null);
   });
 
+  it("respects SC 3.0.19 inventory border and gradient disable flags", () => {
+    stubSc({
+      "rare-enable-item-color": true,
+      "rare-item-color": "#ff00aa",
+      "rare-enable-inventory-borders": false,
+      "rare-enable-inventory-gradient-effects": false
+    });
+    assert.equal(scRarityColor("rare"), null);
+  });
+
   it("give no school colour when SC's school profile is left off", () => {
     const on = (color) => ({ "enable-item-color": true, "item-color": color });
     stubSc({ "spell-school-styles": { useLevelVariants: false, profiles: { school_evo: { "enable-item-color": false, "item-color": "#000000" } } } });
@@ -91,11 +101,21 @@ describe("rows styled through SC's public API", () => {
   const root = { querySelectorAll: () => rows };
   const actor = { items: new Map([["ring", { id: "ring" }]]) };
 
-  it("hands SC each row of a known item, with the tile as its image", () => {
+  it("hands SC each row of a known item, targeting the inner img for image concealment", () => {
     const calls = [];
     globalThis.game = { modules: new Map([[SC_MODULE_ID, { active: true, api: { styleItemRow: (...args) => calls.push(args) } }]]) };
     styleScItemRows(root, actor);
-    assert.deepEqual(calls, [[rows[0], actor.items.get("ring"), { imageSelector: ".aim-tile" }]]);
+    assert.deepEqual(calls, [[rows[0], actor.items.get("ring"), { imageSelector: ".aim-tile > img" }]]);
+  });
+
+  it("styles a single equipment or spells panel without scanning hidden panels", () => {
+    const calls = [];
+    globalThis.game = { modules: new Map([[SC_MODULE_ID, { active: true, api: { styleItemRow: (...args) => calls.push(args) } }]]) };
+    const eqPanel = { dataset: { panel: "equipment" }, querySelectorAll: (sel) => { assert.equal(sel, "[data-item-id] > [data-row]"); return [rows[0]]; } };
+    const ovPanel = { dataset: { panel: "overview" }, querySelectorAll: () => assert.fail("overview should not be scanned") };
+    styleScItemRows(eqPanel, actor);
+    styleScItemRows(ovPanel, actor);
+    assert.equal(calls.length, 1);
   });
 
   it("does nothing without SC or with an SC that has no row API", () => {

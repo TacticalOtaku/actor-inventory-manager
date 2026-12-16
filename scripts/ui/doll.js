@@ -72,7 +72,7 @@ export function buildDollContext(actor, { canEdit, selected, hidden }) {
 
   const hold = actor.type === "vehicle" ? readVehicleHold(actor) : null;
   const rawLoadouts = layout.banner ? [] : getActorLoadouts(actor);
-  const activeLoadoutId = rawLoadouts.length ? detectActiveLoadoutId(actor, rawLoadouts) : null;
+  const activeLoadoutId = rawLoadouts.length ? detectActiveLoadoutId(actor, rawLoadouts, map) : null;
   const loadouts = rawLoadouts.map((entry) => {
     const summary = summarizeLoadout(actor, entry);
     const baseTip = summary.names.length ? `${entry.name}: ${summary.names.join(", ")}` : entry.name;

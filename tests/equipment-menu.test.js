@@ -67,7 +67,7 @@ describe("item row menu", () => {
     const concentrating = { ...character, concentration: { items: new Set() } };
     const bless = item({ type: "spell", actor: concentrating, system: { method: "spell", prepared: 1 } });
     concentrating.concentration.items.add(bless);
-    assert.ok(shown(bless).includes("DND5E.ConcentrationBreak"));
+    assert.ok(shown(bless).includes("DND5E.CONCENTRATION.Action.Break.Full"));
     const breath = item({ type: "feat", hasRecharge: true, isOnCooldown: true, system: { uses: { spent: 1 } } });
     assert.ok(shown(breath).includes("DND5E.ContextMenuActionCharge"));
     const npc = { isOwner: true, system: { isNPC: true }, concentration: { items: new Set() } };

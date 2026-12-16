@@ -60,8 +60,6 @@ if (actor) aim.openWindow(actor);
 | --- | --- | --- |
 | `openWindow` | `(actor: Actor) => ActorWindow \| null` | Opens (or focuses/maximizes) the Actor Window for a supported actor (`character`, `vehicle`, or player-owned `npc`) when the user has at least `OBSERVER` permission. |
 | `toggleWindow` | `(actor: Actor) => ActorWindow \| Promise \| null` | Toggles the Actor Window open/closed (restores if minimized). |
-| `openInventory` | `(actor: Actor) => ActorWindow \| null` | Alias for `openWindow` kept for 1.x callers. |
-| `toggleInventory` | `(actor: Actor) => ActorWindow \| Promise \| null` | Alias for `toggleWindow` kept for 1.x callers. |
 | `openEditor` | `(actor: Actor) => PresetEditor \| null` | GM-only. Opens the paperdoll Preset Editor window for a supported actor. |
 
 ---
@@ -88,7 +86,7 @@ Loadouts are saved per actor under `flags["actor-inventory-manager"].loadouts` (
 | --- | --- | --- |
 | `equipItem` | `(actor: Actor, item: Item, targetSlotId: string) => Promise<boolean>` | Equips `item` into `targetSlotId` under the active enforcement mode. |
 | `unequipItem` | `(actor: Actor, item: Item) => Promise<boolean>` | Unequips `item` and clears its assigned slot flag. |
-| `toggleItemEquipped` | `(actor: Actor, item: Item) => Promise<boolean>` | Unequips if equipped, otherwise equips into the slot selected by `findBestSlotForEquipping`. |
+| `toggleItemEquipped` | `(actor: Actor, item: Item) => Promise<boolean>` | Unequips if equipped, otherwise equips into the best free or swappable compatible slot. |
 | `useItem` | `(item: Item, event?: Event) => Promise<unknown>` | Uses/rolls `item` via dnd5e (`item.use({ event })`), falling back to `roll()` or opening its sheet. |
 | `toggleAttunement` | `(item: Item) => Promise<boolean>` | Attunes or ends attunement on `item`, checking the actor's derived attunement cap. |
 
@@ -102,7 +100,6 @@ Loadouts are saved per actor under `flags["actor-inventory-manager"].loadouts` (
 | `isOffHandLockedBy2H` | `(slotMap: Map<string, Item>, actor?: Actor) => boolean` | Returns `true` when any main-hand slot holds a two-handed weapon. |
 | `classifyItem` | `(item: Item) => string` | Classifies an item (`"weapon"`, `"weapon_two_handed"`, `"shield"`, `"armor"`, `"head"`, `"neck"`, `"cloak"`, `"hands"`, `"waist"`, `"feet"`, `"ring"`, etc.). |
 | `getValidSlotsForItem` | `(item: Item, actor?: Actor \| null) => string[]` | Lists compatible slot IDs for `item` on the actor's active paperdoll template. |
-| `findBestSlotForEquipping` | `(actor: Actor, item: Item, slotMap?: Map<string, Item>) => string \| null` | Selects the best free (or swappable) compatible slot for `item`, or `null` if none fits. |
 | `getItemAssignedSlot` | `(item: Item) => string \| null` | Reads the item's stored `flags["actor-inventory-manager"].slot`. |
 | `isItemCompatibleWithSlot` | `(item: Item, slotId: string, actor?: Actor \| null) => boolean` | Returns `true` if `item` can be placed in `slotId`. |
 | `isTwoHandedWeapon` | `(item: Item) => boolean` | Returns `true` if `item` is a weapon with the `two` / `two-handed` property. |
@@ -145,7 +142,7 @@ Loadouts are saved per actor under `flags["actor-inventory-manager"].loadouts` (
 | Export | Values |
 | --- | --- |
 | `SLOTS` | `HEAD`, `NECK`, `CLOAK`, `ARMOR`, `HANDS`, `WAIST`, `FEET`, `RING_1`, `RING_2`, `MAIN_HAND`, `OFF_HAND` |
-| `FLAGS` | `SLOT`, `LOCKED_BY_2H`, `EQUIPPED_AT`, `QUICK_SLOT`, `TEMPLATE_ID`, `CUSTOM_TEMPLATE`, `TRADE_NEW`, `LOADOUTS` |
+| `FLAGS` | `SLOT`, `EQUIPPED_AT`, `TEMPLATE_ID`, `CUSTOM_TEMPLATE`, `TRADE_NEW`, `LOADOUTS` |
 | `ENFORCEMENT_MODES` | `BLOCK` (`"block"`), `AUTO_SWAP` (`"auto_swap"`), `WARN` (`"warn"`) |
 
 ---

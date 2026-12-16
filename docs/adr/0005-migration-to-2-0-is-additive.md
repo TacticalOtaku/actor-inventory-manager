@@ -1,5 +1,7 @@
 # Migration to 2.0 adds data and removes nothing until 2.1
 
+> Superseded in AIM `3.0.0`: the `1.9 -> 2.0` migration and hidden 1.x fallback branches were removed.
+
 Worlds running 1.9.x move to 2.0 by one migration that only writes new data. It runs once per world on `ready`, on
 the single active GM, over world actors, world items and unlinked token actors on every scene; compendiums are left
 alone. Every step is safe to repeat. Once the world has finished, «Повторить миграцию» redoes only the dolls and

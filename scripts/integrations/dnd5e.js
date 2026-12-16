@@ -21,6 +21,7 @@ export {
 
 export {
   readInventory,
+  readItemTags,
   readContainerCapacity,
   readCoins,
   formatItemForDisplay,
@@ -33,6 +34,7 @@ export {
 
 export {
   readSpellbook,
+  readSpellEntry,
   hasPreparationToggle,
   readSpellPreparation,
   resolveSpellSlotMax,
@@ -47,6 +49,7 @@ export {
 } from "./dnd5e/features.js";
 
 export {
+  listStatusEffects,
   readEffects,
   readEffectChanges,
   readStatusEffects
@@ -63,7 +66,8 @@ export {
 export {
   readVehicleType,
   readVehicleHold,
-  readVehicle
+  readVehicle,
+  readVehicleCargoCapacity
 } from "./dnd5e/vehicle.js";
 
 export {

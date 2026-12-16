@@ -2,7 +2,7 @@
 // Actor window - favorites in the rail: groups by action cost, manual order, the tab of an entry (pure)
 // ─────────────────────────────────────────────────────────
 
-export const FAVORITE_GROUPS = ["action", "bonus", "reaction", "other"];
+const FAVORITE_GROUPS = ["action", "bonus", "reaction", "other"];
 
 /** dnd5e spaces favorite sort values by this (CONST.SORT_INTEGER_DENSITY). */
 const SORT_STEP = 100000;

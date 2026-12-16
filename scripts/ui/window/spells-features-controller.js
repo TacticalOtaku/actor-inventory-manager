@@ -15,20 +15,27 @@ import { buildSpellsContext, playSlotChanges, preparationWarning, slotSnapshot }
 
 // Uses waiting on dnd5e, whose dialog may stay open: a warning or error meanwhile marks each one refused.
 const watchedUses = new Set();
-let realNotices = null;
+let savedNoticeDescriptors = null;
+let installedWrappers = null;
 
 function watchNotices(use) {
   if (!watchedUses.size) {
     const notifications = ui.notifications;
-    realNotices = { warn: notifications.warn, error: notifications.error };
+    savedNoticeDescriptors = {};
+    installedWrappers = {};
     for (const kind of ["warn", "error"]) {
-      notifications[kind] = (...args) => {
+      const origDesc = Object.getOwnPropertyDescriptor(notifications, kind);
+      const origFn = notifications[kind];
+      savedNoticeDescriptors[kind] = origDesc;
+      const wrapper = (...args) => {
         for (const watched of watchedUses) {
           watched.refused = true;
           watched.message ??= typeof args[0] === "string" ? args[0] : null;
         }
-        return realNotices[kind].apply(notifications, args);
+        return origFn.apply(notifications, args);
       };
+      installedWrappers[kind] = wrapper;
+      notifications[kind] = wrapper;
     }
   }
   watchedUses.add(use);
@@ -36,9 +43,15 @@ function watchNotices(use) {
 
 function unwatchNotices(use) {
   watchedUses.delete(use);
-  if (!watchedUses.size && realNotices) {
-    Object.assign(ui.notifications, realNotices);
-    realNotices = null;
+  if (!watchedUses.size && savedNoticeDescriptors) {
+    const notifications = ui.notifications;
+    for (const kind of ["warn", "error"]) {
+      if (notifications[kind] !== installedWrappers[kind]) continue;
+      if (savedNoticeDescriptors[kind]) Object.defineProperty(notifications, kind, savedNoticeDescriptors[kind]);
+      else delete notifications[kind];
+    }
+    savedNoticeDescriptors = null;
+    installedWrappers = null;
   }
 }
 
@@ -132,9 +145,14 @@ export class SpellsFeaturesController {
     if (!this.app.minimized) this.app.minimize();
     clearInterval(this._templateWatch);
     const started = Date.now();
+    let sawPreview = Boolean(canvas?.templates?.preview?.children?.length);
     this._templateWatch = setInterval(() => {
-      if (canvas?.templates?.preview?.children?.length && Date.now() - started < 120000) return;
+      const hasPreview = Boolean(canvas?.templates?.preview?.children?.length);
+      if (hasPreview) sawPreview = true;
+      const elapsed = Date.now() - started;
+      if ((hasPreview || (!sawPreview && elapsed < 2000)) && elapsed < 120000) return;
       clearInterval(this._templateWatch);
+      this._templateWatch = null;
       if (this.app.rendered) this.app.maximize();
     }, 250);
   }
@@ -149,7 +167,8 @@ export class SpellsFeaturesController {
   async useWithRefusal(doc, target, event) {
     const item = doc.item ?? doc;
     this.markCast(item);
-    const holderOf = () => this.app.element.querySelector(`[data-key="${target.closest("[data-key]")?.dataset.key}"]`)
+    const holderKey = target.closest(".aim-rowwrap[data-key], .aim-tray[data-key]")?.dataset.key;
+    const holderOf = () => (holderKey ? this.app.element.querySelector(`[data-key="${CSS.escape(holderKey)}"]`) : null)
       ?? target.closest("[data-fav-id]") ?? target;
     const use = { refused: false, message: null };
     watchNotices(use);
